@@ -1,0 +1,26 @@
+{
+  "name": "calendar",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:server": "npm run build && node scripts/package-server.mjs",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.60.2",
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@event-calendar/core": "5.22.0",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2"
+  }
+}

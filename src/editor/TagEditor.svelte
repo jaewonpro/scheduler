@@ -1,11 +1,18 @@
 <script>
   import { onMount, tick, untrack } from 'svelte'
-  import MarkdownEditor from './MarkdownEditor.svelte'
+  import AutosaveIndicator from './saving/AutosaveIndicator.svelte'
+  import DeletedDraft from './saving/DeletedDraft.svelte'
+  import MarkdownEditor from './fields/MarkdownEditor.svelte'
+  import { createAutosave } from './saving/autosave.js'
+  import { preserveEditorFocus } from './editor-focus.js'
+  import { showToast } from '../ui/toasts.js'
 
-  let { tag = null, onSave, onDelete, onClose } = $props()
+  let { tag = null, missing = false, onSave, onDelete, onClose, onDiscard } = $props()
   let dialog, nameField
+  let markdownEditor
   const initial = untrack(() => tag)
   const draft = $state({
+    id: initial?.id ?? null,
     name: initial?.name ?? '',
     descriptionMarkdown: initial?.descriptionMarkdown ?? '',
     priority: initial?.priority ?? 0,
@@ -13,11 +20,15 @@
     isGroup: initial?.isGroup ?? false,
   })
   let saving = $state(false)
+  let pending = $state(false)
+  let creating
+  let recoveryRequested = false
+  let composing = false
+  const autosave = $derived(missing ? null : createAutosave({ save: () => !missing && saveDraft(), onPending: value => { pending = value } }))
   let confirmingDelete = $state(false)
   let fieldsDisabled = $derived(saving || confirmingDelete)
   let deleteButton = $state()
   let keepButton = $state()
-  let error = $state('')
 
   onMount(() => {
     dialog.showModal()
@@ -25,9 +36,45 @@
     return () => dialog?.close()
   })
 
+  $effect(() => {
+    const controller = autosave
+    if (!controller) confirmingDelete = false
+    return () => controller?.dispose()
+  })
+
+  function edited() {
+    if (draft.id != null) autosave?.changed()
+  }
+
+  function composition(active) {
+    composing = active
+    if (active) autosave?.pause()
+    else if (!confirmingDelete) autosave?.resume()
+  }
+
+  export async function flushAutosave() {
+    if (missing) return false
+    if (creating) return creating
+    if (composing || confirmingDelete) return false
+    markdownEditor?.syncPendingInput()
+    return draft.id == null || autosave.flush()
+  }
+
+  export function saveNow(focusedDialog) {
+    if (missing || (focusedDialog && focusedDialog !== dialog) || fieldsDisabled || composing) return
+    markdownEditor?.syncPendingInput()
+    if (draft.id == null) dialog.querySelector('form').requestSubmit()
+    else autosave.flush()
+  }
+
+  export function scheduleReviewedChanges() {
+    edited()
+  }
+
   async function setDeleteConfirmation(open) {
     confirmingDelete = open
-    if (open) error = ''
+    if (open) autosave?.pause()
+    else if (!composing) autosave?.resume()
     await tick()
     const button = open ? keepButton : deleteButton
     button?.focus({ preventScroll: true })
@@ -37,10 +84,9 @@
     if (saving || !confirmingDelete) return
     saving = true
     try {
-      await onDelete(initial.id)
-      onClose()
+      await onDelete(draft.id)
     } catch (failure) {
-      error = failure instanceof Error ? failure.message : 'Could not delete the tag.'
+      showToast(failure?.message || 'Could not delete the tag.', 'error')
       setDeleteConfirmation(false)
     } finally {
       saving = false
@@ -49,69 +95,98 @@
 
   function cancel(event) {
     event.preventDefault()
-    if (saving) return
+    if (saving || missing) return
     if (confirmingDelete) setDeleteConfirmation(false)
     else onClose()
   }
 
-  async function submit(event) {
-    event.preventDefault()
-    if (fieldsDisabled) return
+  async function saveDraft() {
     if (!draft.name.trim()) {
-      error = 'Enter a tag name.'
-      nameField.focus()
-      return
+      showToast('Enter a tag name.', 'error')
+      if (draft.id == null) nameField.focus()
+      return false
     }
     if (!Number.isSafeInteger(draft.priority)) {
-      error = 'Priority must be a whole number.'
-      return
+      showToast('Priority must be a whole number.', 'error')
+      return false
     }
-    saving = true
-    error = ''
+    const restoreFocus = preserveEditorFocus(dialog)
     try {
-      const saved = await onSave({ ...draft, id: initial?.id, name: draft.name.trim() })
-      onClose(saved)
+      markdownEditor?.flush()
+      saving = true
+      const saved = await onSave({ ...draft, name: draft.name.trim() })
+      if (!saved) return false
+      // Keep the text under the caret, including a space before the next word.
+      const name = draft.id != null && draft.name.trim() === saved.name ? draft.name : saved.name
+      Object.assign(draft, saved, { name })
+      return true
     } catch (failure) {
-      error = failure instanceof Error ? failure.message : 'Could not save the tag.'
+      showToast(failure?.message || 'Could not save the tag.', 'error')
+      return false
     } finally {
       saving = false
+      await restoreFocus()
+    }
+  }
+
+  function requestRecovery() {
+    recoveryRequested = true
+    try { dialog.querySelector('form').requestSubmit() }
+    finally { recoveryRequested = false }
+  }
+
+  async function submit(event) {
+    event.preventDefault()
+    if (fieldsDisabled || composing || creating || (missing ? !recoveryRequested : draft.id != null)) return
+    const recovering = missing
+    creating = saveDraft()
+    try {
+      if (await creating && recovering) {
+        await tick()
+        if (document.activeElement === document.body || document.activeElement === dialog) nameField.focus({ preventScroll: true })
+      }
+    } finally {
+      creating = null
     }
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="tag-editor-title" oncancel={cancel}>
-  <form onsubmit={submit} aria-busy={saving}>
+<dialog bind:this={dialog} aria-labelledby="tag-editor-title" aria-keyshortcuts="Control+S Meta+S" oncancel={cancel}>
+  <form onsubmit={submit} aria-busy={saving} oncompositionstart={() => composition(true)} oncompositionend={() => composition(false)}>
     <header>
-      <h2 id="tag-editor-title">{initial ? 'Edit tag' : 'New tag'}</h2>
-      <button class="close" aria-label="Close tag editor" type="button" disabled={fieldsDisabled} onclick={() => onClose()}>&times;</button>
+      <h2 id="tag-editor-title">{draft.id != null ? 'Edit tag' : 'New tag'}</h2>
+      <button class="close" aria-label="Close tag editor" type="button" disabled={fieldsDisabled || missing} onclick={() => onClose()}>&times;</button>
     </header>
+    {#if missing}
+      <DeletedDraft kind="tag" {saving} onRecover={requestRecovery} {onDiscard} />
+    {/if}
     <div class="form-body">
       <fieldset class="fields" disabled={fieldsDisabled}>
         <label>
           Name
-          <input type="text" required bind:this={nameField} bind:value={draft.name} />
+          <input type="text" required bind:this={nameField} bind:value={draft.name} oninput={edited} />
         </label>
         <div class="pair">
           <label>
             Color
-            <input type="color" bind:value={draft.color} />
+            <input type="color" bind:value={draft.color} oninput={edited} />
           </label>
           <label>
             Priority
-            <input type="number" required step="1" bind:value={draft.priority} />
+            <input type="number" required step="1" bind:value={draft.priority} oninput={edited} />
           </label>
         </div>
         <label class="group">
-          <input type="checkbox" bind:checked={draft.isGroup} /> Is group
+          <input type="checkbox" bind:checked={draft.isGroup} onchange={edited} /> Is group
         </label>
         <div class="description-field">
           <span>Description</span>
-          <MarkdownEditor value={draft.descriptionMarkdown} onChange={(markdown) => { draft.descriptionMarkdown = markdown }} label="Tag description" disabled={fieldsDisabled} />
+          <MarkdownEditor bind:this={markdownEditor} bind:value={draft.descriptionMarkdown} onEdit={edited}
+            label="Tag description" disabled={fieldsDisabled} />
         </div>
       </fieldset>
     </div>
-    <footer>
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
+    <footer hidden={missing}>
       {#if confirmingDelete}
         <p id="tag-delete-question">Deleting this tag removes it from all items.</p>
         <button type="button" bind:this={keepButton} aria-describedby="tag-delete-question" disabled={saving}
@@ -119,12 +194,14 @@
         <button type="button" class="confirm-delete" aria-describedby="tag-delete-question" disabled={saving}
           onclick={removeTag}>{saving ? 'Deleting…' : 'Delete tag'}</button>
       {:else}
-        {#if initial?.id != null}
+        {#if draft.id != null}
           <button type="button" class="delete" bind:this={deleteButton} disabled={saving}
             onclick={() => setDeleteConfirmation(true)}>Delete</button>
+          <AutosaveIndicator {pending} />
+        {:else}
+          <button type="button" disabled={saving} onclick={() => onClose()}>Cancel</button>
+          <button type="submit" class="primary" disabled={saving}>{saving ? 'Saving…' : 'Save tag'}</button>
         {/if}
-        <button type="button" disabled={saving} onclick={() => onClose()}>Cancel</button>
-        <button type="submit" class="primary" disabled={saving}>{saving ? 'Saving…' : 'Save tag'}</button>
       {/if}
     </footer>
   </form>
@@ -153,6 +230,7 @@
   button:disabled { opacity: .6; cursor: default; }
   .close { width: 2rem; height: 2rem; padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 1.6rem; line-height: 1; }
   .close:hover { background: var(--surface-hover); }
+  :global(.workspace.light) .close:enabled:hover { color: var(--light-accent); }
   .form-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .fields { display: grid; gap: 7.5px; padding: var(--footer-gap) var(--inset); margin: 0; border: 0; min-width: 0; }
   .fields label, .description-field { display: grid; gap: 5px; min-width: 0; }
@@ -163,9 +241,9 @@
   .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .fields .group { display: flex; align-items: center; gap: .4rem; }
   .group input { margin: 0; }
-  .error { flex-basis: 100%; margin: 0; color: var(--danger); font-size: .875rem; }
   #tag-delete-question { flex: 1 1 12rem; margin: 0; font-size: 13px; }
   footer { justify-content: flex-end; flex-wrap: wrap; padding-block: var(--footer-gap); border-top: 1px solid var(--line); }
+  footer[hidden] { display: none; }
   footer button { padding: .45rem .9rem; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); font-size: .85rem; font-weight: 600; }
   footer .primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
   .delete { margin-inline-end: auto; color: var(--danger); }

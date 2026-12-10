@@ -1,18 +1,106 @@
 <script>
-  import { MediaQuery } from 'svelte/reactivity'
-  import CalendarPage from './CalendarPage.svelte'
-  import Icon from './Icon.svelte'
+  import { onMount, setContext } from 'svelte'
+  import { MediaQuery, SvelteMap, SvelteSet } from 'svelte/reactivity'
+
+  import CalendarPage from './calendar/CalendarPage.svelte'
+  import ManagementView from './management/ManagementView.svelte'
+  import ItemEditorHost from './editor/ItemEditorHost.svelte'
+  import ToastRegion from './ui/ToastRegion.svelte'
+  import Icon from './ui/Icon.svelte'
+
+  import { forgetTagFilter } from './calendar/view-filters.js'
+  import { setItemPage } from './items/events-api.js'
+  import { createTaskStateChanges } from './management/tasks/task-state-changes.js'
+  import { showToast } from './ui/toasts.js'
+  
   import './app.css'
 
   const pages = [
     { id: 'calendar', title: 'Calendar', href: '#/' },
     { id: 'timeline', title: 'Timeline', href: '#/timeline' },
+    { id: 'tasks', title: 'Tasks', href: '#/tasks' },
+    { id: 'board', title: 'Board', href: '#/board' },
   ]
+
   function currentPage() {
     return pages.find(page => page.href === window.location.hash) ?? pages[0]
   }
+
   let page = $state.raw(currentPage())
+  let calendarSection = $state(calendarRoute(currentPage().id))
+  let managing = $derived(!calendarRoute(page.id))
+  let contentWidth = $state(0)
+  let calendarPage = $state()
+  let managementView = $state()
+  let selectedItemId = $state(null)
+  let itemEditor
   let mainContent
+  let leavingPage = false
+  const previews = new SvelteMap()
+  const saving = new SvelteSet()
+  const changes = createTaskStateChanges({
+    preview(id, step) {
+      if (step === null) previews.delete(id)
+      else previews.set(id, step)
+    },
+    async save(id, pageId, expectedModifiedAt) {
+      saving.add(id)
+      try {
+        const saved = await setItemPage(id, pageId, expectedModifiedAt)
+        managementView?.applySavedItem(saved)
+        boardStateChanged(saved, expectedModifiedAt)
+        return saved
+      } finally {
+        saving.delete(id)
+      }
+    },
+    failed(id, error) {
+      showToast(`Could not change the state of item #${id}. ${error?.message || 'Try again.'}`, 'error')
+      if (error?.status === 409 || error?.status === 404) editorChanged()
+    },
+    resync: () => editorChanged(),
+    leaving: () => leavingPage,
+    storageFailed: () => showToast('Browser storage is unavailable. Keep the page open until the state saves.', 'warning'),
+  })
+  setContext('task-state-changes', { changes, previews, saving })
+  onMount(changes.restore)
+
+  function calendarRoute(id) {
+    return id === 'calendar' || id === 'timeline' ? id : null
+  }
+
+  function navigate() {
+    const destination = currentPage()
+    if (destination.id !== page.id) changes.flushAll()
+    page = destination
+    if (calendarRoute(page.id)) calendarSection = page.id
+  }
+
+  function editorChanged(change) {
+    if (change?.recoveredId != null) selectedItemId = change.recoveredId
+    if (calendarPage) calendarPage.refresh(change)
+    else if (change?.deletedTagId) forgetTagFilter({}, change.deletedTagId)
+    managementView?.refresh()
+  }
+
+  function calendarChanged({ deletedIds = [], updatedState, previousModifiedAt } = {}) {
+    itemEditor?.closeDeleted(deletedIds)
+    if (updatedState) itemEditor?.applyExternalState(updatedState, previousModifiedAt)
+    managementView?.refresh()
+  }
+
+  function boardStateChanged(saved, previousModifiedAt) {
+    itemEditor?.applyExternalState(saved, previousModifiedAt)
+    calendarPage?.refresh()
+  }
+
+  function openItem(item, selectInView) {
+    return itemEditor.open(item, () => {
+      selectedItemId = item.id ?? null
+      if (item.id != null) changes.flush(item.id)
+      selectInView?.()
+    })
+  }
 
   function skipToContent(event) {
     event.preventDefault()
@@ -20,6 +108,8 @@
   }
 
   let theme = $state(document.documentElement.dataset.theme || 'system')
+  const systemDark = new MediaQuery('(prefers-color-scheme: dark)')
+  let dark = $derived(theme === 'dark' || (theme === 'system' && systemDark.current))
   const narrowScreen = new MediaQuery('(max-width: 760px)')
   const sidebarKey = 'calendar.sidebarCollapsed'
   let desktopCollapsed = $state(false)
@@ -81,7 +171,8 @@
 </script>
 
 <svelte:head><title>{page.title}</title></svelte:head>
-<svelte:window onstorage={syncPreferences} onhashchange={() => { page = currentPage() }} />
+<svelte:window onstorage={syncPreferences} onhashchange={navigate}
+  onpagehide={() => { leavingPage = true }} onpageshow={() => { leavingPage = false; changes.restore() }} />
 
 <a class="skip-link" href="#calendar-content" onclick={skipToContent}>Skip to {page.title.toLowerCase()}</a>
 <header class="topbar">
@@ -90,19 +181,17 @@
     onclick={toggleSidebar} onkeydown={handleSidebarKey}>
     <Icon name={sidebarOpen ? 'panel-close' : 'panel-open'} size={21} />
   </button>
-  {#if false} 
   <label class="theme-picker">
     Theme
-    <select value={theme} onchange={changeTheme}>
+    <select class:dark value={theme} onchange={changeTheme}>
       <option value="system">System</option>
       <option value="light">Light</option>
       <option value="dark">Dark</option>
     </select>
   </label>
-  {/if}
 </header>
 
-<div class="workspace" class:sidebar-collapsed={!sidebarOpen} class:ec-dark={theme === 'dark'} class:ec-auto-dark={theme === 'system'}>
+<div class="workspace" class:light={!dark} class:sidebar-collapsed={!sidebarOpen} class:ec-dark={theme === 'dark'} class:ec-auto-dark={theme === 'system'}>
   <aside class="app-sidebar" id="app-sidebar" hidden={!sidebarOpen}>
     <nav aria-label="Main navigation">
       {#each pages as link (link.id)}
@@ -113,7 +202,24 @@
       {/each}
     </nav>
   </aside>
-  <main id="calendar-content" aria-label={page.title} bind:this={mainContent} tabindex="-1">
-    <CalendarPage section={page.id} />
-  </main>
+
+  <div class="workspace-content" bind:clientWidth={contentWidth}>
+    <main id="calendar-content" aria-label={page.title} bind:this={mainContent} tabindex="-1">
+      {#if calendarSection}
+        <div class="calendar-pages" hidden={managing}>
+          <CalendarPage bind:this={calendarPage} section={calendarSection} visible={!managing} onOpenItem={openItem} onItemsChanged={calendarChanged}
+            beforeStateChange={changes.flush} />
+        </div>
+      {/if}
+      
+      {#if managing}
+        <ManagementView bind:this={managementView} section={page.id} {dark} {selectedItemId} onOpenItem={openItem}
+          onStateChanged={boardStateChanged} beforeStateChange={changes.flush} />
+      {/if}
+    </main>
+
+    <ItemEditorHost bind:this={itemEditor} docked={contentWidth >= 960} onChange={editorChanged}
+      beforeItemWrite={changes.flush} />
+  </div>
 </div>
+<ToastRegion />

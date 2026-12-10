@@ -1,22 +1,23 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { decodeCalendarClipboard, encodeCalendarClipboard, shiftedEntries } from '../src/calendar-clipboard.js'
+import { decodeCalendarClipboard, encodeCalendarClipboard, shiftedEntries } from '../src/calendar/clipboard.js'
 
 // The test runner isolates this file. Exercise DST and calendar dates that differ from UTC.
 process.env.TZ = 'America/New_York'
 const origin = 'http://127.0.0.1:3000'
 const item = {
   id: 7, title: 'Review', start: '2026-12-31T03:45:00.000Z', end: '2026-12-31T05:15:00.000Z',
-  state: 'wip', stateName: 'checking', parentId: 2, tagIds: ['lab'],
+  state: 'wip', stateName: 'checking', parentId: 2, tagIds: ['engineering', 'research', 'urgent'],
   descriptionPages: [{ id: 'notes', markdown: '**Agenda**\nMeet at nine.' }],
 }
 
 test('clipboard text round-trips full item snapshots and binds the operation to the originating calendar', () => {
   for (const mode of ['cut', 'copy']) {
     const token = crypto.randomUUID()
-    const text = encodeCalendarClipboard(mode, [item], token, origin)
+    const record = mode === 'cut' ? { ...item, modifiedAt: 7 } : item
+    const text = encodeCalendarClipboard(mode, [record], token, origin)
     assert.ok(text.startsWith('Calendar month items v1: '))
-    assert.deepEqual(decodeCalendarClipboard(text, origin), { mode, records: [item], token })
+    assert.deepEqual(decodeCalendarClipboard(text, origin), { mode, records: [record], token })
     assert.equal(decodeCalendarClipboard(text, 'http://127.0.0.1:3001'), null)
     assert.equal(decodeCalendarClipboard(text, 'null'), null)
   }
@@ -42,17 +43,17 @@ test('copy anchors the earliest local day despite unordered selection and rolls 
 })
 
 test('cut shifts local starts independently across spring DST while preserving elapsed durations', () => {
-  const first = { ...item, start: '2026-03-06T14:00:00.000Z', end: '2026-03-07T14:00:00.000Z' }
-  const second = { ...item, id: 8, start: '2026-03-07T14:00:00.000Z', end: '2026-03-07T15:30:00.000Z' }
+  const first = { ...item, modifiedAt: 0, start: '2026-03-06T14:00:00.000Z', end: '2026-03-07T14:00:00.000Z' }
+  const second = { ...item, id: 8, modifiedAt: 30, start: '2026-03-07T14:00:00.000Z', end: '2026-03-07T15:30:00.000Z' }
   const entries = shiftedEntries({ mode: 'cut', records: [first, second] }, '2026-03-07')
   assert.deepEqual(entries, [
-    { id: 7, originalStart: first.start, originalEnd: first.end, start: '2026-03-07T14:00:00.000Z', end: '2026-03-08T14:00:00.000Z' },
-    { id: 8, originalStart: second.start, originalEnd: second.end, start: '2026-03-08T13:00:00.000Z', end: '2026-03-08T14:30:00.000Z' },
+    { id: 7, expectedModifiedAt: 0, originalStart: first.start, originalEnd: first.end, start: '2026-03-07T14:00:00.000Z', end: '2026-03-08T14:00:00.000Z' },
+    { id: 8, expectedModifiedAt: 30, originalStart: second.start, originalEnd: second.end, start: '2026-03-08T13:00:00.000Z', end: '2026-03-08T14:30:00.000Z' },
   ])
 })
 
 test('moving within the same day retains the second occurrence of a repeated hour', () => {
-  const repeated = { ...item, start: '2026-11-01T06:30:00.000Z', end: '2026-11-01T07:45:00.000Z' }
+  const repeated = { ...item, modifiedAt: 49, start: '2026-11-01T06:30:00.000Z', end: '2026-11-01T07:45:00.000Z' }
   const [entry] = shiftedEntries({ mode: 'cut', records: [repeated] }, '2026-11-01')
   assert.equal(entry.start, repeated.start)
   assert.equal(entry.end, repeated.end)
@@ -70,12 +71,12 @@ test('Week copy anchors the earliest unsnapped start to the target instant, incl
 })
 
 test('Week cut preserves elapsed spacing and durations when the destination spans a DST transition', () => {
-  const first = { ...item, start: '2026-03-06T14:00:00.000Z', end: '2026-03-07T14:00:00.000Z' }
-  const next = { ...item, id: 8, start: '2026-03-07T14:00:00.000Z', end: '2026-03-07T15:30:00.000Z' }
+  const first = { ...item, modifiedAt: 0, start: '2026-03-06T14:00:00.000Z', end: '2026-03-07T14:00:00.000Z' }
+  const next = { ...item, id: 8, modifiedAt: 30, start: '2026-03-07T14:00:00.000Z', end: '2026-03-07T15:30:00.000Z' }
   const entries = shiftedEntries({ mode: 'cut', records: [first, next] }, new Date('2026-03-07T09:00:00-05:00'))
   assert.deepEqual(entries, [
-    { id: first.id, originalStart: first.start, originalEnd: first.end, start: '2026-03-07T14:00:00.000Z', end: '2026-03-08T14:00:00.000Z' },
-    { id: next.id, originalStart: next.start, originalEnd: next.end, start: '2026-03-08T14:00:00.000Z', end: '2026-03-08T15:30:00.000Z' },
+    { id: first.id, expectedModifiedAt: 0, originalStart: first.start, originalEnd: first.end, start: '2026-03-07T14:00:00.000Z', end: '2026-03-08T14:00:00.000Z' },
+    { id: next.id, expectedModifiedAt: 30, originalStart: next.start, originalEnd: next.end, start: '2026-03-08T14:00:00.000Z', end: '2026-03-08T15:30:00.000Z' },
   ])
 })
 

@@ -1,30 +1,45 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
-import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, normalizePath } from 'vite'
-import { apiMiddleware, eventFile, frontendMiddleware, tagFile } from './server/server.mjs'
+import { apiMiddleware, frontendMiddleware } from './server/server.mjs'
+import { databaseFile, sqliteFiles } from './server/storage/files.mjs'
+import { clientOutputDirectories } from './scripts/build-data-path.mjs'
 
 const project = fileURLToPath(new URL('.', import.meta.url))
-const dataFile = eventFile(project)
-const dataPaths = [dataFile, tagFile(dataFile)].flatMap(path => [normalizePath(path), normalizePath(path) + '.*'])
+const dbFile = databaseFile(project)
+const storageFiles = sqliteFiles(dbFile)
+const dataPaths = storageFiles.flatMap(path => [normalizePath(path), normalizePath(path) + '.*'])
 const privateFiles = [
-  '**/data/**', '**/server/**', '**/dist/**',
+  '**/data/**', '**/server/**', '**/dist/**', '**/*.sqlite', '**/*.sqlite-{journal,shm,wal}',
   ...dataPaths,
 ]
 
+function calendarApi() {
+  let middlewareApi
+  function attach(server) {
+    const api = apiMiddleware(dbFile)
+    server.middlewares.use(api)
+    if (server.httpServer) server.httpServer.once('close', () => api.close())
+    else middlewareApi = api
+  }
+  return {
+    name: 'calendar-api',
+    configureServer: attach,
+    configurePreviewServer(server) {
+      attach(server)
+      const [output] = clientOutputDirectories(server.config)
+      server.middlewares.use(frontendMiddleware(output))
+    },
+    // Vite's dev middleware mode has no HTTP server of its own.
+    closeBundle() { return middlewareApi?.close() },
+  }
+}
+
 export default defineConfig({
+  build: { license: { fileName: 'assets/third-party-licenses.txt' } },
   plugins: [
     svelte(),
-    {
-      name: 'calendar-api',
-      configureServer(server) {
-        server.middlewares.use(apiMiddleware(dataFile))
-      },
-      configurePreviewServer(server) {
-        server.middlewares.use(apiMiddleware(dataFile))
-        server.middlewares.use(frontendMiddleware(resolve(server.config.root, server.config.build.outDir)))
-      },
-    },
+    calendarApi(),
   ],
   server: {
     fs: {

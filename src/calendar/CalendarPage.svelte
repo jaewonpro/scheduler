@@ -1,0 +1,707 @@
+<script>
+  import {
+    Calendar,
+    DayGrid,
+    TimeGrid,
+    List,
+    ResourceTimeline,
+    Interaction,
+  } from '@event-calendar/core'
+  import { onDestroy, tick } from 'svelte'
+  import { SvelteSet } from 'svelte/reactivity'
+  import { groupTags } from '../../shared/group-tags.mjs'
+  import CalendarFilters from './CalendarFilters.svelte'
+  import TagBadge from '../ui/TagBadge.svelte'
+  import ItemId from '../ui/ItemId.svelte'
+  import { cycleItemState, eventSource, loadItems, saveEventPosition, saveEventResize } from '../items/events-api.js'
+  import { itemAccent, itemDateWarnings, itemStates, makeDraft, toCalendarEvent } from '../items/item-model.js'
+  import { contrastingTextColor } from '../items/tag-colors.js'
+  import { allItems, eventFilterForViews, forgetTagFilter, loadViewFilters, saveViewFilter } from './view-filters.js'
+  import { formatWeekTitle, weekLabel } from './week-number.js'
+  import { createCalendarSelection } from './selection.svelte.js'
+  import { createCalendarCommands } from './commands.svelte.js'
+  import { dismissToast, showToast } from '../ui/toasts.js'
+
+  let { section = 'calendar', visible = true, onOpenItem, onItemsChanged, beforeStateChange } = $props()
+  const plugins = [DayGrid, TimeGrid, List, ResourceTimeline, Interaction]
+  const compact = window.innerWidth < 700
+  const viewsBySection = $state({
+    calendar: compact ? 'timeGridDay' : 'timeGridWeek',
+    timeline: 'resourceTimelineWeek',
+  })
+  const calendarTabs = compact ? 'timeGridDay,timeGridWeek,listWeek,dayGridMonth' : 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'
+  const navigation = compact ? 'title prev,next' : 'prev,next today title'
+  let headerToolbar = $derived({
+    start: navigation + ' ' + (section === 'timeline' ? 'resourceTimelineWeek,resourceTimelineMonth' : calendarTabs),
+    center: '',
+    end: 'calendarFilters',
+  })
+  let calendar = $state.raw()
+  let retainRange = $state(true)
+  let resumeDate
+  let calendarSurface
+  let loading = $state(false)
+  let loadErrorToastId
+  let destroyed = false
+  let hoveredWeek = $state('')
+  let tags = $state.raw([])
+  let activeView = $derived(viewsBySection[section])
+  let selectionEnabled = $derived(supportsSelection(activeView))
+  const selection = createCalendarSelection(() => calendarSurface, () => selectionEnabled, () => calendar)
+  const commands = createCalendarCommands(selection, clipboardRecords, finishBatch, showToast, confirmDeletion)
+  let deleteDialog
+  let deletePrompt = $state.raw(null)
+  let filtersByView = $state.raw(loadViewFilters())
+  let filterEvents = $derived(eventFilterForViews(filtersByView))
+  const rangeSource = eventSource(reportLoadError, receiveTags, () =>
+    excludedTagsFor(calendar?.getOption('view') ?? activeView))
+  let tagsLoaded = $state(false)
+  let groupResources = $derived(groupTags(tags).map(tag => ({
+    id: tag.id, title: tag.name, extendedProps: { tag },
+  })))
+  let lastMove = 0
+  let movedPointer = false
+  const pendingEdits = new Map()
+  const cyclingIds = new SvelteSet()
+  const maxCardTags = 3
+  const pointTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+  onDestroy(() => {
+    destroyed = true
+    rangeSource.cancel()
+    answerDeletion(false)
+    ++lastMove
+    if (loadErrorToastId != null) dismissToast(loadErrorToastId)
+    selection.clear()
+  })
+
+  function discardHiddenRange() {
+    if (visible || !calendar) return
+    resumeDate = calendar.getOption('date')
+    rangeSource.cancel()
+    selection.clear()
+    tags = []
+    tagsLoaded = false
+    loading = false
+    retainRange = false
+  }
+
+  $effect(() => {
+    if (visible) {
+      retainRange = true
+      return
+    }
+    const timer = setTimeout(discardHiddenRange, 5 * 60_000)
+    return () => clearTimeout(timer)
+  })
+
+  function refreshRange() {
+    if (visible) calendar?.refetchEvents()
+    else discardHiddenRange()
+  }
+
+  function confirmDeletion(prompt) {
+    if (destroyed || !visible || !calendarSurface?.contains(document.activeElement)) return false
+    return new Promise(resolve => { deletePrompt = { ...prompt, resolve } })
+  }
+
+  $effect(() => {
+    if (!deletePrompt) return
+    if (selection.ids !== deletePrompt.ids || !visible) answerDeletion(false)
+    else deleteDialog.showModal()
+  })
+
+  function answerDeletion(confirmed) {
+    if (!deletePrompt) return
+    deleteDialog?.close()
+    deletePrompt.resolve(confirmed)
+    deletePrompt = null
+  }
+
+  function reportLoadError(message) {
+    if (destroyed) return
+    if (loadErrorToastId != null) dismissToast(loadErrorToastId)
+    loadErrorToastId = message ? showToast(message, 'error', {
+      label: 'Retry', run: refreshRange,
+    }) : null
+  }
+
+  function showHoveredWeek({ clientX, clientY, pointerType }) {
+    if (pointerType === 'touch' || calendar?.getOption('view') !== 'dayGridMonth') return
+    // Hit-test the date underneath event bars as well as empty day cells.
+    const slot = calendar.dateFromPoint(clientX, clientY)
+    hoveredWeek = slot ? weekLabel(slot.date) : ''
+  }
+
+  const fullDayHours = { slotMinTime: '00:00', slotMaxTime: '24:00' }
+
+  function supportsSelection(view) {
+    return view !== 'listWeek'
+  }
+
+  function excludedTagsFor(view) {
+    return filtersByView[view]?.excludedTagIds ?? allItems.excludedTagIds
+  }
+
+  function ensureTagCoverage(view) {
+    if (visible && rangeSource.needsTagRefetch(excludedTagsFor(view))) {
+      rangeSource.cancel()
+      calendar?.refetchEvents()
+    }
+  }
+
+  function changeFilters(filters) {
+    filtersByView = { ...filtersByView, [activeView]: filters }
+    saveViewFilter(activeView, filters)
+    ensureTagCoverage(activeView)
+    tick().then(selection.prune)
+  }
+
+  function receiveTags(definitions) {
+    // Replacing identical resources remounts the timeline rows and loses keyboard focus.
+    if (JSON.stringify(definitions) !== JSON.stringify(tags)) tags = definitions
+    tagsLoaded = true
+  }
+
+  function openSlot(slot) {
+    if (supportsSelection(slot.view.type)) {
+      selection.focusDestination(slot)
+      return
+    }
+    const { date, resource } = slot
+    const end = new Date(date.getTime() + 30 * 60_000)
+    onOpenItem(makeDraft(date, end, resource?.id), selection.clear)
+  }
+
+  function openSelection({ start, end, resource }) {
+    calendar.unselect()
+    const state = end.getTime() < Date.now() ? 'done' : 'todo'
+    onOpenItem(makeDraft(start, end, resource?.id, state), selection.clear)
+  }
+
+  function openExisting({ event, jsEvent }) {
+    // The click generated on release after a drag or resize is part of that gesture.
+    if (movedPointer && jsEvent.type !== 'keydown') return
+    const id = Number(event.id)
+    onOpenItem({ id }, () => selection.selectItem(id))
+  }
+
+  function selectionKeydown(event) {
+    if (event.key === 'Escape' && selection.canUseShortcuts(event)) {
+      selection.clear()
+      commands.cancelCut()
+      event.stopPropagation()
+    }
+  }
+
+  export function refresh({ deletedId, deletedTagId, recoveredId } = {}) {
+    ++lastMove
+    if (deletedId != null) {
+      calendar?.removeEventById(deletedId)
+      tick().then(selection.prune)
+    }
+    if (deletedTagId != null) {
+      tags = tags.filter(tag => tag.id !== deletedTagId)
+      filtersByView = forgetTagFilter(filtersByView, deletedTagId)
+    }
+    if (recoveredId != null && visible) selection.selectItem(recoveredId)
+    refreshRange()
+  }
+
+  async function cycleCalendarState(event) {
+    if (cyclingIds.has(event.id)) return
+    cyclingIds.add(event.id)
+    try {
+      const observed = event.extendedProps.item.modifiedAt
+      const prior = await beforeStateChange?.(Number(event.id))
+      const previousModifiedAt = prior?.saved && prior.previousModifiedAt === observed ? prior.saved.modifiedAt : observed
+      const saved = await cycleItemState(event.id, previousModifiedAt)
+      const updated = toCalendarEvent(saved, tags)
+      if (updated) calendar?.updateEvent(updated)
+      else calendar?.removeEventById(event.id)
+      onItemsChanged?.({ updatedState: saved, previousModifiedAt })
+    } catch (error) {
+      showToast(`Could not change the state. ${error.message}`, 'error')
+      refreshRange()
+    } finally {
+      cyclingIds.delete(event.id)
+    }
+  }
+
+  function clipboardRecords(ids) {
+    if (ids.some(id => pendingEdits.has(String(id)))) throw new Error('Wait for the selected items to finish saving.')
+    if (ids.length === 1) return [calendar?.getEventById(ids[0])?.extendedProps.item]
+    const items = new Map(calendar?.getEvents().map(event => [event.id, event.extendedProps.item]))
+    return ids.map(id => items.get(String(id)))
+  }
+
+  function finishBatch(savedItems, deletedIds) {
+    for (const id of deletedIds) calendar?.removeEventById(id)
+    if (deletedIds.length) tick().then(selection.prune)
+    refreshRange()
+    const move = ++lastMove
+    if (savedItems.length) checkMovedDates(savedItems, move)
+    onItemsChanged?.({ deletedIds })
+  }
+
+  async function checkMovedDates(savedItems, move) {
+    try {
+      const records = await loadItems()
+      if (move !== lastMove) return
+      const warnings = [...new Set(savedItems.flatMap(item => itemDateWarnings(item, records)))]
+      if (warnings.length) showToast(warnings.join(' '), 'warning')
+    } catch (error) {
+      if (move === lastMove) showToast(`Saved the dates, but could not check the parent range. ${error.message}`, 'warning')
+    }
+  }
+
+  async function persistEdit(info) {
+    const { event, oldEvent, oldResource, newResource } = info
+    movedPointer = true
+    const move = ++lastMove
+    // Several drags on one item can finish before their writes settle.
+    const edit = pendingEdits.get(event.id) ?? { confirmed: oldEvent, count: 0 }
+    pendingEdits.set(event.id, edit)
+    edit.count++
+    try {
+      // Chain only our own successful receipts. An external change between drags still conflicts.
+      const save = previous => 'startDelta' in info
+        ? saveEventResize(info, previous)
+        : saveEventPosition(event, oldResource, newResource, previous?.modifiedAt)
+      edit.request = edit.request ? edit.request.then(save) : save()
+      const saved = await edit.request
+      edit.confirmed = toCalendarEvent(saved, tags)
+      if (move === lastMove) checkMovedDates([saved], move)
+      onItemsChanged?.()
+    } catch (error) {
+      if (edit.error !== error) showToast(`Could not save the event. ${error.message}`, 'error')
+      edit.error = error
+    } finally {
+      if (--edit.count === 0) {
+        // EventCalendar moves the bar optimistically but leaves its clipboard item unchanged.
+        if (edit.confirmed) calendar?.updateEvent(edit.confirmed)
+        else calendar?.removeEventById(event.id)
+        pendingEdits.delete(event.id)
+        refreshRange()
+      }
+    }
+  }
+
+  const options = {
+    get date() { return resumeDate },
+    get view() { return activeView },
+    get headerToolbar() { return headerToolbar },
+    buttonText: (text) => ({
+      ...text,
+      today: 'Today',
+      dayGridMonth: 'Month',
+      timeGridWeek: 'Week',
+      timeGridDay: 'Day',
+      listWeek: 'List',
+      resourceTimelineWeek: 'By time',
+      resourceTimelineMonth: 'By day',
+    }),
+    views: {
+      dayGridMonth: { weekNumbers: true },
+      timeGridWeek: { pointer: true, ...fullDayHours, titleFormat: formatWeekTitle },
+      timeGridDay: { pointer: true, ...fullDayHours },
+      resourceTimelineWeek: { pointer: true, filterResourcesWithEvents: true },
+      resourceTimelineMonth: { filterResourcesWithEvents: true },
+    },
+    datesSet() {
+      hoveredWeek = ''
+      answerDeletion(false)
+      selection.clear()
+    },
+    viewDidMount({ view }) {
+      selection.clear()
+      viewsBySection[view.type.startsWith('resourceTimeline') ? 'timeline' : 'calendar'] = view.type
+      ensureTagCoverage(view.type)
+    },
+    get resources() { return groupResources },
+    nowIndicator: true,
+    allDaySlot: false,
+    editable: true,
+    eventResizableFromStart: true,
+    selectable: true,
+    dateClick: openSlot,
+    select: openSelection,
+    eventClick: openExisting,
+    get eventFilter() { return filterEvents },
+    eventDrop: persistEdit,
+    eventResize: persistEdit,
+    loading: (active) => { loading = active },
+    eventSources: [rangeSource],
+    dayMaxEvents: true,
+    slotMinTime: '06:00',
+    slotMaxTime: '22:00',
+    scrollTime: '08:00',
+  }
+</script>
+
+<svelte:document oncopy={commands.copyOrCut} oncut={commands.copyOrCut} onpaste={commands.paste} />
+<svelte:window onblur={commands.forgetClipboard} onhashchange={() => answerDeletion(false)} />
+
+<div class="hero-calendar calendar-panel" role="presentation" bind:this={calendarSurface}
+  tabindex="-1"
+  onpointerdowncapture={e => { movedPointer = false; commands.resetPasteKey(); selection.pointerDown(e) }}
+  onpointermovecapture={selection.pointerMove} onpointerupcapture={selection.pointerUp}
+  onpointercancelcapture={selection.pointerCancel} onlostpointercapture={selection.pointerCancel}
+  onclickcapture={selection.click} onkeydowncapture={selectionKeydown}
+  onkeydown={commands.keydown} onkeyup={commands.keyup}
+  onpointermove={showHoveredWeek} onpointerleave={() => { hoveredWeek = '' }}>
+  {#if retainRange}
+  <Calendar bind:this={calendar} {plugins} {options}>
+    {#snippet customButtonCalendarFilters()}
+      {#key activeView}
+        <CalendarFilters {tags} filters={filtersByView[activeView] ?? allItems} onChange={changeFilters} />
+      {/key}
+    {/snippet}
+    {#snippet resourceLabelContent({ resource })}
+      {#if resource.extendedProps.tag}
+        <span class="timeline-group" data-group-id={resource.id} title={resource.title}>
+          <TagBadge tag={resource.extendedProps.tag} compact />
+        </span>
+      {:else}
+        {resource.title}
+      {/if}
+    {/snippet}
+    {#snippet eventContent({ event, timeText, view })}
+      {#if event.extendedProps.state}
+        {@const { state, stateDescription, stateName, tags } = event.extendedProps}
+        {@const accent = itemAccent(tags, excludedTagsFor(view.type))}
+        {@const itemId = event.extendedProps.item.id}
+        {@const titleWithId = `${event.title} (#${itemId})`}
+        {@const titleAndState = titleWithId + ' · ' + stateDescription}
+        {@const selectableId = !['preview', 'ghost', 'pointer'].includes(event.display)
+          ? Number(event.id) : undefined}
+        {@const selected = selection.ids.includes(selectableId)}
+        {@const cut = supportsSelection(view.type) && commands.cutIds.includes(selectableId)}
+        {#snippet itemName(showState)}
+          {#if showState}<span aria-hidden="true">{itemStates[state].icon}</span>{/if}
+          <span class="event-name">{event.title}</span>
+          <ItemId id={itemId} />
+        {/snippet}
+        {#if view.type === 'dayGridMonth' || view.type.startsWith('resourceTimeline')}
+          <div class="compact-event" style:background-color={accent} style:color={contrastingTextColor(accent)}
+            style:--item-id-color={contrastingTextColor(accent, true)}
+            data-selection-id={selectableId} class:item-selected={selected} class:item-cut={cut}>
+            <h4 class="ec-event-title item-heading" title={titleAndState} aria-label={titleAndState}>
+              {@render itemName(true)}
+            </h4>
+          </div>
+        {:else}
+          {@const sideState = view.type === 'timeGridDay' || view.type === 'listWeek'}
+          {@const label = [titleAndState, ...tags.map(tag => tag.name)].join(' · ')}
+          {@const displayTime = event.classNames.includes('item-point') ? pointTime.format(event.start) : timeText}
+          <div class="item-card" class:side-state={sideState}
+            data-selection-id={selectableId} class:item-selected={selected} class:item-cut={cut}
+            style:--card-accent={accent} title={label}>
+            <div class="item-content">
+              <div class="item-summary">
+                <h4 class="ec-event-title item-heading" aria-label={sideState ? titleWithId : titleAndState}>
+                  {@render itemName(!sideState)}
+                </h4>
+                {#if displayTime}<span class="ec-event-time">{displayTime}</span>{/if}
+                {#if event.extendedProps.item.descriptionPreview}
+                  <p class="item-preview">{event.extendedProps.item.descriptionPreview}</p>
+                {/if}
+              </div>
+              {#if tags.length}
+                <div class="item-tags" role="group" aria-label={'Tags: ' + tags.map(tag => tag.name).join(', ')}>
+                  {#each tags.slice(0, maxCardTags) as tag (tag.id)}
+                    <TagBadge {tag} compact />
+                  {/each}
+                  {#if tags.length > maxCardTags}<span class="tag-count">+{tags.length - maxCardTags}</span>{/if}
+                  {#if tags.length > 1}<span class="tag-count narrow-count">+{tags.length - 1}</span>{/if}
+                </div>
+              {/if}
+            </div>
+            {#if sideState}
+              <button type="button" class="state-action" title={stateDescription}
+                aria-label={'Cycle state for ' + titleAndState}
+                disabled={cyclingIds.has(event.id) || event.display === 'preview' || event.display === 'ghost'}
+                onpointerdown={e => e.stopPropagation()} onkeydown={e => e.stopPropagation()}
+                onclick={e => { e.stopPropagation(); cycleCalendarState(event) }}>
+                <span aria-hidden="true">{itemStates[state].icon}</span>
+                <span class="state-name">{stateName || itemStates[state].label}</span>
+              </button>
+            {/if}
+          </div>
+        {/if}
+      {:else if event.display !== 'background'}
+        <!-- Preserve the calendar's time indicator while pointing or selecting empty slots. -->
+        <span class="ec-event-time">{timeText}</span>
+        {#if event.title}<h4 class="ec-event-title">{event.title}</h4>{/if}
+      {/if}
+    {/snippet}
+    {#snippet weekNumberContent({ date })}
+      {@const label = weekLabel(date)}
+      {#if label === hoveredWeek}<span class="week-number">{label}</span>{/if}
+    {/snippet}
+  </Calendar>
+  {/if}
+  {#if selection.box}
+    {@const box = selection.box}
+    <div class="selection-box" aria-hidden="true"
+      style:left={box.left + 'px'} style:top={box.top + 'px'}
+      style:width={box.right - box.left + 'px'} style:height={box.bottom - box.top + 'px'}></div>
+  {/if}
+  {#if tagsLoaded && section === 'timeline' && !groupResources.length}
+    <p role="status">Enable “Is group” in the tag editor to show a group on the timeline.</p>
+  {/if}
+  {#if loading}<p role="status">Loading events…</p>{/if}
+</div>
+
+<dialog class="delete-prompt" bind:this={deleteDialog} aria-labelledby="calendar-delete-title"
+  aria-describedby="calendar-delete-details" oncancel={e => { e.preventDefault(); answerDeletion(false) }}>
+  {#if deletePrompt}
+    <h2 id="calendar-delete-title">Delete {deletePrompt.title ? '“' + deletePrompt.title + '”' : deletePrompt.ids.length + ' selected items'}?</h2>
+    <p id="calendar-delete-details">
+      {#if deletePrompt.childCount === undefined}
+        This deletion is permanent.
+      {:else}
+        {deletePrompt.changed ? 'The child list changed. ' : ''}{deletePrompt.childCount === 0
+          ? 'There are no remaining children.' : deletePrompt.childCount === 1
+            ? '1 child item will be kept with no parent.' : deletePrompt.childCount + ' child items will be kept with no parent.'}
+      {/if}
+    </p>
+    <footer>
+      <button type="button" onclick={() => answerDeletion(false)}>Cancel</button>
+      <button type="button" class="delete" onclick={() => answerDeletion(true)}>
+        Delete {deletePrompt.ids.length === 1 ? 'item' : 'items'}
+      </button>
+    </footer>
+  {/if}
+</dialog>
+
+<style>
+  .delete-prompt { box-sizing: border-box; width: min(24rem, calc(100% - 2rem)); padding: 16px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--surface); box-shadow: var(--dialog-shadow); }
+  .delete-prompt::backdrop { background: var(--backdrop); }
+  .delete-prompt h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+  .delete-prompt p { margin: 8px 0 16px; font-size: 14px; }
+  .delete-prompt footer { display: flex; justify-content: flex-end; gap: 8px; }
+  .delete-prompt button { padding: 6px 12px; border: 1px solid var(--control-border); border-radius: 5px; color: var(--text); background: var(--surface); cursor: pointer; }
+  .delete-prompt .delete { border-color: var(--danger-fill); color: var(--on-danger); background: var(--danger-fill); }
+  .hero-calendar { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .hero-calendar > :global(.ec) { flex: 1; min-height: 0; }
+  .hero-calendar :global(.ec-main) { flex-grow: 1; }
+  .hero-calendar :global(.ec-list .ec-main) { align-content: start; }
+
+  .hero-calendar:focus { outline: none; }
+  .hero-calendar :global(.ec-event:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  .hero-calendar :global(.ec-event:has(.item-cut)) { opacity: .65; }
+  .hero-calendar :global(.ec-day-grid .month-focused-date) {
+    outline: 2px solid var(--selection);
+    outline-offset: -2px;
+    background-color: color-mix(in srgb, var(--selection) 12%, var(--surface));
+  }
+  .hero-calendar :global(.focused-slot) { outline: none; }
+  .hero-calendar :global(.focused-slot)::after {
+    content: '';
+    box-sizing: border-box;
+    border: 2px solid var(--selection);
+    background: var(--selection-fill);
+    pointer-events: none;
+  }
+  .hero-calendar :global(.ec-time-grid .focused-slot)::after {
+    /* A positioned day column would cover the calendar's separate gridline layer. */
+    display: block;
+    margin-block-start: calc(var(--selection-slot) * var(--ec-slot-height));
+    block-size: var(--ec-slot-height);
+  }
+  .hero-calendar :global(.ec-timeline .focused-slot) {
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+  .hero-calendar :global(.ec-timeline .focused-slot)::after { grid-column: var(--selection-column); }
+  .hero-calendar :global(.ec-timeline.ec-week-view .focused-slot)::after {
+    position: relative;
+    inset-inline-start: calc(var(--selection-slot) * var(--ec-slot-width));
+    inline-size: var(--ec-slot-width);
+  }
+  .hero-calendar :global(.ec-event:has(.item-selected)) {
+    border: 2px solid var(--selection);
+    padding: 0;
+  }
+  .hero-calendar :global(:is(.ec-month-view, .ec-timeline) .ec-event:has(.item-selected)) {
+    box-shadow: inset 0 0 0 1px var(--surface), var(--card-shadow);
+  }
+  .selection-box {
+    position: fixed;
+    z-index: 3;
+    box-sizing: border-box;
+    pointer-events: none;
+    border: 1px solid var(--selection);
+    background: var(--selection-fill);
+  }
+
+  .hero-calendar :global(.ec-toolbar > .ec-start) { flex: 1 1 auto; min-width: 0; align-items: center; }
+  .hero-calendar :global(.ec-toolbar .ec-title) { margin-inline: auto; }
+  .hero-calendar :global(.ec-toolbar .ec-title:first-child) { margin-inline-start: 0; }
+  .hero-calendar :global(.ec-toolbar > .ec-end) { flex: 0 0 auto; margin-inline-start: auto; }
+
+  :global(.workspace.light) .hero-calendar :global(.ec-toolbar .ec-button.ec-active),
+  :global(.workspace.light) .hero-calendar :global(.ec-col-head.ec-today > time),
+  :global(.workspace.light) .hero-calendar :global(.ec-day.ec-today > .ec-day-head > time) {
+    color: var(--accent);
+    text-decoration: underline 2px;
+    text-underline-offset: .15em;
+  }
+
+  .hero-calendar :global(.ec-timeline .ec-sidebar) { min-inline-size: 6rem; }
+  .timeline-group {
+    display: inline-flex;
+    max-inline-size: min(12rem, 22vw);
+    vertical-align: middle;
+    text-align: center;
+    --compact-tag-min-width: 2.5rem;
+  }
+
+  .hero-calendar :global(.ec-event.item-card-event) {
+    box-shadow: var(--card-shadow);
+    padding: 0;
+    background-color: transparent;
+  }
+  .hero-calendar :global(.item-card-event .ec-event-body) { border-radius: inherit; }
+  .compact-event {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    padding: 2px;
+    border-radius: inherit;
+  }
+  .compact-event.item-selected { padding: 0; }
+  .item-heading { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+  .event-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hero-calendar :global(:is(.ec-time-grid, .ec-list) .ec-event.item-card-event) {
+    border-radius: 0;
+  }
+  .hero-calendar :global(:is(.ec-time-grid, .ec-list) .item-card-event .ec-event-body) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .hero-calendar :global(.ec-list .item-card-event) { margin-block: 2px; }
+  .hero-calendar :global(.ec-time-grid .item-point) { min-block-size: 24px !important; }
+  .hero-calendar :global(.ec-timeline.ec-week-view .item-point) { min-inline-size: 7rem; }
+  .hero-calendar :global(.item-card-event > .ec-event-tag) { display: none; }
+  .hero-calendar :global(.item-card-event > .ec-resizer) { z-index: 1; }
+  .hero-calendar :global(.ec-time-grid .item-card-event) {
+    container: time-slot / size;
+    padding-bottom: 1px;
+  }
+  .item-card {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    padding: 3px 6px;
+    overflow: clip;
+    border-inline-start: 4px solid var(--card-accent);
+    background: color-mix(in srgb, var(--card-accent) 6%, var(--card-surface));
+    color: var(--card-text);
+  }
+  .item-card.side-state { gap: 5px; }
+  .item-content { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; min-height: 0; }
+  .item-summary { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .item-preview {
+    min-height: 0;
+    margin: 3px 0 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .item-card .ec-event-title, .item-card .ec-event-time {
+    flex: none;
+    position: static;
+    min-block-size: 0;
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .item-card .ec-event-title { font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .item-card .ec-event-time { color: var(--text-muted); font-size: 11px; line-height: 1.3; }
+  :global(.ec-time-grid) .item-summary {
+    position: sticky;
+    inset-block-start: var(--ec-header-height);
+  }
+  .state-action {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    gap: 4px;
+    max-inline-size: 48%;
+    max-block-size: 100%;
+    min-width: 0;
+    padding: 2px 5px;
+    border: 0;
+    border-radius: 3px;
+    color: var(--card-text);
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+  .state-action:enabled:hover, .state-action:focus-visible { background: var(--card-action-hover); }
+  .state-action:disabled { cursor: wait; }
+  .state-action:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  .state-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-tags {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    margin-top: auto;
+    overflow: hidden;
+    container: tag-row / inline-size;
+  }
+  .tag-count { flex: none; color: var(--text-muted); font-size: 10px; line-height: 1; }
+  .narrow-count { display: none; }
+  @container tag-row (max-width: 85px) {
+    .item-tags > :global(.badge:not(:first-child)), .tag-count { display: none; }
+    .narrow-count { display: inline; }
+  }
+
+  /* Timed events have a fixed duration on screen; preserve the title as space runs out. */
+  @container time-slot (max-height: 74px) {
+    .item-preview { display: none; }
+  }
+  @container time-slot (max-height: 60px) {
+    .item-card { padding-block: 1px; }
+    .item-content { gap: 1px; }
+    .item-card .ec-event-time { font-size: 10px; line-height: 1.1; }
+  }
+  @container time-slot (max-height: 43px) {
+    .item-tags { display: none; }
+  }
+  @container time-slot (max-height: 29px) {
+    .item-card .ec-event-time { display: none; }
+    .state-action { padding-block: 0; }
+  }
+  @container time-slot (max-height: 17px) {
+    .item-card { padding-block: 0; }
+    .item-summary { position: static; justify-content: center; height: 100%; }
+    .item-card .ec-event-title, .item-card .ec-event-time, .state-action { font-size: 10px; line-height: 1; }
+  }
+
+  .hero-calendar :global(:is(.ec-month-view, .ec-timeline) .ec-event:not(.ec-pointer) .ec-event-time) {
+    display: none;
+  }
+
+  .hero-calendar :global(.item-state-dead .ec-event-title) {
+    text-decoration: line-through;
+  }
+
+  .week-number {
+    color: var(--accent-text);
+    font-size: 0.85em;
+    font-weight: 600;
+  }
+</style>

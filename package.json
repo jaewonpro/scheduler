@@ -6,7 +6,11 @@
   "author": "",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.14.0"
+  },
   "scripts": {
+    "audit:groups": "node scripts/audit-groups.mjs",
     "dev": "vite",
     "build": "vite build",
     "build:server": "npm run build && node scripts/package-server.mjs",
@@ -19,8 +23,12 @@
   },
   "dependencies": {
     "@event-calendar/core": "5.22.0",
+    "@svar-ui/svelte-grid": "^2.7.7",
+    "@svar-ui/svelte-kanban": "^2.7.0",
     "@tiptap/core": "^3.35.2",
     "@tiptap/markdown": "^3.35.2",
-    "@tiptap/starter-kit": "^3.35.2"
+    "@tiptap/starter-kit": "^3.35.2",
+    "marked": "^17.0.6",
+    "parse5": "^7.3.0"
   }
 }

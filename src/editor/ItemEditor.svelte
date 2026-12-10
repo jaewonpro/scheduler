@@ -1,6 +1,7 @@
 <script>
   import { onMount, tick, untrack } from 'svelte'
   import Icon from '../ui/Icon.svelte'
+  import EditorCloseButton from './EditorCloseButton.svelte'
   import MarkdownEditor from './fields/MarkdownEditor.svelte'
   import ParentPicker from './fields/ParentPicker.svelte'
   import StateField from './fields/StateField.svelte'
@@ -394,19 +395,22 @@
           <h2><button type="button" class="title-button" bind:this={titleButton} title="Edit name"
             disabled={fieldsDisabled} onclick={editTitle}><span>{draft.title}</span><Icon name="pencil" size={15} /></button></h2>
         {/if}
-        <button type="button" class="parent-link" bind:this={parentButton} aria-haspopup="dialog"
-          disabled={fieldsDisabled} onclick={openParentPicker}>{parent ? 'Parent: ' + parent.title : 'No Parent'}</button>
+        <EditorCloseButton label="Close item editor" disabled={fieldsDisabled || missing} {onClose} />
       </div>
-      {#if draft.id != null}
-        <div class="metadata">
-          <span class="item-id">ID #{draft.id}</span>
-          {#if draft.createdAt}
-            <span>Created <time datetime={draft.createdAt}>{new Date(draft.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</time></span>
-          {:else}
-            <span>Creation date unknown</span>
-          {/if}
-        </div>
-      {/if}
+      <div class="item-info">
+        <button type="button" class="parent-link" bind:this={parentButton} aria-haspopup="dialog" title={parent?.title}
+          disabled={fieldsDisabled} onclick={openParentPicker}>{parent ? 'Parent: ' + parent.title : 'No Parent'}</button>
+        {#if draft.id != null}
+          <div class="metadata">
+            <span class="item-id">ID #{draft.id}</span>
+            {#if draft.createdAt}
+              <span><span class="created-label">Created </span><time datetime={draft.createdAt}>{new Date(draft.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</time></span>
+            {:else}
+              <span>Creation date unknown</span>
+            {/if}
+          </div>
+        {/if}
+      </div>
     </header>
     {#if missing}
       <DeletedDraft kind="item" {saving} onRecover={requestRecovery} {onDiscard} />
@@ -513,20 +517,22 @@
   dialog[open]:not(:modal) { position: relative; inset: auto; width: 100%; height: 100%; min-width: 0; min-height: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
   dialog::backdrop { background: var(--backdrop); }
   form { --footer-gap: 6px; display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  header, footer { display: flex; flex: none; align-items: center; gap: 8px; padding-inline: 12px; }
-  header { align-items: flex-start; justify-content: space-between; padding-block: 5px; border-bottom: 1px solid var(--line); }
-  .heading { display: grid; flex: 1; gap: 1px; min-width: 0; }
+  header, footer { flex: none; padding-inline: 12px; }
+  header { padding-block: 5px; border-bottom: 1px solid var(--line); }
+  .heading, .item-info { display: flex; justify-content: space-between; gap: 8px; }
+  .heading { align-items: flex-start; }
+  .item-info { align-items: baseline; margin-top: 1px; padding-inline-end: 5px; }
   h2 { min-width: 0; margin: 0; font: inherit; }
   .title-input, .title-button { box-sizing: border-box; max-width: 100%; margin: 0; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; color: inherit; background: transparent; font: inherit; font-size: 21px; font-weight: 650; letter-spacing: -.035em; line-height: 1.25; }
-  .title-input { width: 100%; border-color: var(--control-border); }
+  .title-input { flex: 1; min-width: 0; border-color: var(--control-border); }
   .title-button { display: inline-flex; align-items: baseline; gap: 8px; text-align: left; }
   .title-button span { overflow-wrap: anywhere; }
   .title-button :global(svg) { flex: none; color: var(--text-muted); }
   .title-button:hover { background: var(--surface-hover); }
   :global(.workspace.light) .title-button:enabled:hover :global(svg) { color: var(--light-accent); }
-  .parent-link { justify-self: start; max-width: 100%; padding: 0 5px; border: 0; background: transparent; color: light-dark(#245daa, #96bdff); font: inherit; font-size: 13px; overflow-wrap: anywhere; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
-  .metadata { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: 12px; color: var(--text-muted); }
-  .item-id { font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
+  .parent-link { min-width: 0; padding: 0 5px; border: 0; background: transparent; color: light-dark(#245daa, #96bdff); font: inherit; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+  .metadata { display: flex; flex: none; max-width: calc(100% - 6rem); flex-wrap: wrap; justify-content: flex-end; gap: 2px 10px; text-align: end; font-size: 12px; color: var(--text-muted); }
+  .item-id { font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .form-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
   .body { flex: 1 0 auto; display: flex; flex-direction: column; gap: 7.5px; min-width: 0; margin: 0; border: 0; padding: var(--footer-gap) 12px; }
   .item-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 6px 12px; }
@@ -549,7 +555,7 @@
   .page-actions .add-page { color: var(--accent-text); }
   .warning { padding: 8px 10px; border-left: 3px solid var(--warning-border); background: var(--warning-fill); color: var(--warning-text); }
   .warning p { margin: 0; font-size: 12px; line-height: 1.45; }
-  footer { flex-wrap: wrap; justify-content: flex-end; padding-block: var(--footer-gap); border-top: 1px solid var(--line); }
+  footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding-block: var(--footer-gap); border-top: 1px solid var(--line); }
   footer[hidden] { display: none; }
   #delete-question { margin: 0 auto 0 0; font-size: 13px; }
   #delete-question.has-children { flex-basis: 100%; }
@@ -564,12 +570,13 @@
   }
   @container (max-width: 570px) {
     header, footer { padding-inline: 15px; }
-    header { flex-direction: column; gap: 3px; }
-    .heading { width: 100%; }
-    .metadata { margin: 0 5px; }
     .body { padding-inline: 15px; padding-top: 15px; }
   }
   @container (max-width: 460px) {
     .item-fields { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  }
+  @container (max-width: 360px) {
+    .metadata { max-width: calc(100% - 5rem); column-gap: 6px; }
+    .created-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
 </style>

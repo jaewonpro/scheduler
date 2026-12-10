@@ -1,5 +1,6 @@
 <script>
   import { onMount, tick, untrack } from 'svelte'
+  import EditorCloseButton from './EditorCloseButton.svelte'
   import AutosaveIndicator from './saving/AutosaveIndicator.svelte'
   import DeletedDraft from './saving/DeletedDraft.svelte'
   import MarkdownEditor from './fields/MarkdownEditor.svelte'
@@ -155,7 +156,7 @@
   <form onsubmit={submit} aria-busy={saving} oncompositionstart={() => composition(true)} oncompositionend={() => composition(false)}>
     <header>
       <h2 id="tag-editor-title">{draft.id != null ? 'Edit tag' : 'New tag'}</h2>
-      <button class="close" aria-label="Close tag editor" type="button" disabled={fieldsDisabled || missing} onclick={() => onClose()}>&times;</button>
+      <EditorCloseButton label="Close tag editor" disabled={fieldsDisabled || missing} {onClose} />
     </header>
     {#if missing}
       <DeletedDraft kind="tag" {saving} onRecover={requestRecovery} {onDiscard} />
@@ -228,9 +229,6 @@
   h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.025em; }
   button { cursor: pointer; color: inherit; }
   button:disabled { opacity: .6; cursor: default; }
-  .close { width: 2rem; height: 2rem; padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 1.6rem; line-height: 1; }
-  .close:hover { background: var(--surface-hover); }
-  :global(.workspace.light) .close:enabled:hover { color: var(--light-accent); }
   .form-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .fields { display: grid; gap: 7.5px; padding: var(--footer-gap) var(--inset); margin: 0; border: 0; min-width: 0; }
   .fields label, .description-field { display: grid; gap: 5px; min-width: 0; }

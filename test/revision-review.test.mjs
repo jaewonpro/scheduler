@@ -14,6 +14,18 @@ const base = {
   ],
 }
 
+test('review merges calendar views independently, including changes to and from the default', () => {
+  const all = { month: true, week: true, day: true }
+  const local = { ...base, visibleIn: { ...all, week: false } }
+  const latest = { ...base, visibleIn: { ...all, day: false } }
+  const review = buildRevisionReview(base, local, latest)
+  assert.deepEqual(review.conflicts, [])
+  assert.deepEqual(review.resolve().visibleIn, { month: true, week: false, day: false })
+  const hidden = { ...latest, visibleIn: { ...latest.visibleIn, month: false } }
+  const restored = buildRevisionReview(latest, hidden, base)
+  assert.deepEqual(restored.resolve().visibleIn, { ...all, month: false })
+})
+
 test('an independent note follows its page ID after a deletion on another client', () => {
   const local = structuredClone(base)
   local.descriptionPages[1].markdown = 'Passed!'

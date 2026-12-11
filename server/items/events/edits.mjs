@@ -113,5 +113,5 @@ export function applyPatch(stored, changes, tags) {
     if (!item.tagIds?.includes(groupMove.from)) throw new ApiError(409, 'The item no longer belongs to the source group.')
     values.tagIds = withItemGroup(item.tagIds, groupMove.to, groups)
   }
-  return normalizeEvent({ ...item, ...values })
+  return normalizeEvent({ ...item, ...values }, { previousVisibility: item.visibleIn })
 }

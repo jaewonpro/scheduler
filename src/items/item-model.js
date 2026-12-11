@@ -1,3 +1,4 @@
+import { defaultVisibility } from '../../shared/event-visibility.mjs'
 import { groupTagId } from '../../shared/group-tags.mjs'
 import { createWorkflow } from '../../shared/workflow.mjs'
 
@@ -18,6 +19,7 @@ export function makeDraft(start, end, groupId, state = 'todo') {
     start: start.toISOString(),
     end: end?.toISOString() ?? null,
     parentId: null,
+    visibleIn: { ...defaultVisibility },
     state,
     stateName: '',
     tagIds: groupId ? [groupId] : [],

@@ -1,10 +1,11 @@
 import { ApiError } from '../../error.mjs'
 import { groupIdSet, groupTagIds } from '../tags/groups.mjs'
 import { modifiedAtOf } from '../versioning.mjs'
+import { defaultVisibility } from './visibility.mjs'
 import { workflowFor } from './workflow.mjs'
 
 export const eventFields = new Set([
-  'title', 'start', 'end', 'color',
+  'title', 'start', 'end', 'color', 'visibleIn',
   'parentId', 'state', 'stateName', 'tagIds', 'steps', 'currentPageId', 'descriptionPages',
 ])
 export const states = ['todo', 'wip', 'done', 'dead']
@@ -75,7 +76,18 @@ function normalizedWorkflow(input) {
   }
 }
 
-export function normalizeEvent(input, dateOptions) {
+function normalizedVisibility(value, previous) {
+  if (value === undefined) return {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || Object.entries(value).some(([view, enabled]) => !Object.hasOwn(defaultVisibility, view) || typeof enabled !== 'boolean')) {
+    throw new ApiError(400, 'Use true or false for month, week, or day in visibleIn.')
+  }
+  const visibleIn = { ...defaultVisibility, ...previous, ...value }
+  // An omitted field means all views, including on records created before this option existed.
+  return Object.values(visibleIn).every(Boolean) ? {} : { visibleIn }
+}
+
+export function normalizeEvent(input, { previousVisibility, ...dateOptions } = {}) {
   if (typeof input.title !== 'string' || !input.title.trim()) throw new ApiError(400, 'A name is required.')
   const dates = normalizeDates(input.start, input.end, dateOptions)
   if (input.color !== undefined && typeof input.color !== 'string') throw new ApiError(400, 'Color must be text.')
@@ -85,7 +97,8 @@ export function normalizeEvent(input, dateOptions) {
   if (!validTagIds(tagIds)) throw new ApiError(400, 'Choose each tag once.')
   return {
     id: input.id, title: input.title, createdAt: input.createdAt, parentId,
-    ...dates, color: input.color, tagIds, ...normalizedWorkflow(input),
+    ...dates, color: input.color, tagIds, ...normalizedVisibility(input.visibleIn, previousVisibility),
+    ...normalizedWorkflow(input),
   }
 }
 

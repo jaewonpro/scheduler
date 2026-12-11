@@ -9,7 +9,7 @@ const summary = { id: 3, modifiedAt: 14, title: 'Meeting', start: '2026-12-09T09
 const pages = [{ id: 'one', markdown: '# Agenda' }, { id: 'two', markdown: '**Action items**' }]
 const full = { ...summary, currentPageId: 'two', steps: [
   { id: 'one', state: 'todo', stateName: '' }, { id: 'two', state: 'wip', stateName: 'testing' },
-], start: '2026-12-09T09:00:00.000Z', descriptionPages: pages }
+], start: '2026-12-09T09:00:00.000Z', descriptionPages: pages, visibleIn: { month: false, week: true, day: false } }
 
 function deferred() {
   let resolve, reject
@@ -48,9 +48,11 @@ test('an immediate copy waits for complete selected records and writes detached 
   assert.equal(notified, false)
   systemWrite.resolve()
   assert.equal(await notice.promise, 'Copied 1 item.')
-  const [item] = decodeCalendarClipboard(text, origin).records
+  const payload = decodeCalendarClipboard(text, origin)
+  const [item] = payload.records
   assert.deepEqual(item.descriptionPages, pages)
   assert.deepEqual(item.steps, full.steps)
+  assert.deepEqual(shiftedEntries(payload, '2026-12-10')[0].visibleIn, full.visibleIn)
   assert.equal(item.currentPageId, 'two')
   assert.equal('modifiedAt' in item, false)
   assert.equal(item.end, null)

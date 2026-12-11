@@ -16,8 +16,12 @@ async function snapshot(selection, loadDetails, signal) {
       throw new Error('A selected item has changed. Refresh the calendar and copy it again.')
     }
     if (!Array.isArray(item.descriptionPages)) throw new Error('Could not load the complete item description.')
-    const { id, createdAt, title, start, end, parentId, state, stateName, tagIds, color, steps, currentPageId, descriptionPages } = item
-    return { id, createdAt, title, start, end, parentId, state, stateName, tagIds, color, steps, currentPageId, descriptionPages }
+    const {
+      id, createdAt, title, start, end, parentId, state, stateName, tagIds, color, visibleIn, steps, currentPageId, descriptionPages,
+    } = item
+    return {
+      id, createdAt, title, start, end, parentId, state, stateName, tagIds, color, visibleIn, steps, currentPageId, descriptionPages,
+    }
   })
   return encodeCalendarClipboard('copy', records)
 }

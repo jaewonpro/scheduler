@@ -12,6 +12,31 @@ import {
 import { parentChoices } from '../src/editor/fields/parent-choices.js'
 import { makeDraft } from '../src/items/item-model.js'
 
+test('the editor saves visibility on creation and sends only changes to existing items', async t => {
+  const draft = { ...makeDraft(), title: 'Review' }
+  const all = { month: true, week: true, day: true }
+  assert.deepEqual(draft.visibleIn, all)
+  draft.visibleIn.month = false
+  assert.deepEqual(makeDraft().visibleIn, all)
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    requests.push(JSON.parse(options.body))
+    return Response.json({ ...draft, id: 7, modifiedAt: 17 })
+  })
+
+  const saved = await saveItem(draft)
+  assert.deepEqual(requests.pop().visibleIn, draft.visibleIn)
+  await saveItem({ ...saved, title: 'Reviewed' }, saved)
+  assert.deepEqual(requests.pop(), { title: 'Reviewed', expectedModifiedAt: 17 })
+  await saveItem({ ...saved, visibleIn: all }, saved)
+  assert.deepEqual(requests.pop(), { visibleIn: all, expectedModifiedAt: 17 })
+
+  const { visibleIn, ...legacy } = saved
+  assert.equal(await saveItem({ ...legacy, visibleIn: all }, legacy), legacy)
+  await saveItem({ ...legacy, visibleIn }, legacy)
+  assert.deepEqual(requests, [{ visibleIn, expectedModifiedAt: 17 }])
+})
+
 test('a stale editor cannot overwrite a board transition, and a fresh editor can select a named step', async t => {
   await useEventsApi(t)
   const draft = makeDraft()

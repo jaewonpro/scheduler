@@ -1,4 +1,5 @@
 const storageKey = 'calendar.overview.viewFilters'
+const visibilityKey = { dayGridMonth: 'month', timeGridWeek: 'week', timeGridDay: 'day' }
 export const allItems = { excludedTagIds: [], excludedStates: [] }
 
 export function loadViewFilters() {
@@ -37,8 +38,11 @@ export function forgetTagFilter(byView, id) {
 
 export function eventFilterForViews(byView) {
   return info => {
-    const filters = byView[info.view.type]
-    const { state, tags } = info.event.extendedProps
+    const view = info.view.type
+    const { item, state, tags } = info.event.extendedProps
+    const key = visibilityKey[view]
+    if (key && item?.visibleIn?.[key] === false) return false
+    const filters = byView[view]
     if (!filters || !state) return true
     if (filters.excludedStates.includes(state)) return false
     return tags.length

@@ -1,6 +1,7 @@
 import { toCalendarEvent } from './item-model.js'
 import { connection } from './connection.js'
 import { descriptionEdits } from './description-edits.js'
+import { defaultVisibility } from '../../shared/event-visibility.mjs'
 import { groupTagId, inheritParentGroup } from '../../shared/group-tags.mjs'
 
 const eventsUrl = '/api/events'
@@ -293,10 +294,10 @@ export function createDraftCreation() {
 }
 
 export function saveItem(item, original, { items, tags, creation } = {}) {
-  const { id, title, start, end, state, stateName, parentId, tagIds, steps, currentPageId, descriptionPages } = item
-  const data = { title, start, end, parentId, tagIds, steps, currentPageId, descriptionPages }
+  const { id, title, start, end, state, stateName, parentId, tagIds, visibleIn, steps, currentPageId, descriptionPages } = item
+  const data = { title, start, end, parentId, tagIds, visibleIn, steps, currentPageId, descriptionPages }
   if (steps === undefined && currentPageId === undefined) Object.assign(data, { state, stateName })
-  const changes = changedFields(data, id == null ? null : original)
+  const changes = changedFields(data, id == null || !original ? null : { visibleIn: defaultVisibility, ...original })
   let tagBaseline = original?.tagIds ?? []
   let inheritGroup = false
   if (parentId != null && tagIds !== undefined && (id == null || (original && parentId !== original.parentId))) {

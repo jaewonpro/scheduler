@@ -1,3 +1,4 @@
+import { defaultVisibility } from '../../../shared/event-visibility.mjs'
 import { itemStates } from '../../items/item-model.js'
 
 const itemFields = { title: 'Name', start: 'Start date', end: 'End date', parentId: 'Parent', tagIds: 'Tags' }
@@ -92,6 +93,14 @@ export function buildRevisionReview(base, local, latest, kind = 'item') {
       if (Object.hasOwn(local, key)) merged[key] = choose(key, label, base[key], local[key], latest[key])
     }
     if (kind === 'item') {
+      if (local.visibleIn) {
+        // Each view is an independent toggle, so concurrent edits to it can only agree.
+        const before = base.visibleIn ?? defaultVisibility
+        merged.visibleIn = { ...defaultVisibility, ...latest.visibleIn }
+        for (const [view, visible] of Object.entries(local.visibleIn)) {
+          if (visible !== before[view]) merged.visibleIn[view] = visible
+        }
+      }
       const { pages, currentPageId } = mergeWorkflow(base, local, latest, choose)
       merged.steps = pages.map(({ id, state, stateName }) => ({ id, state, stateName }))
       merged.descriptionPages = pages.map(({ id, markdown }) => ({ id, markdown }))

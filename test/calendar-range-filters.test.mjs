@@ -1,10 +1,43 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { eventSource } from '../src/items/events-api.js'
+import { eventFilterForViews } from '../src/calendar/view-filters.js'
 import { itemAccent, itemPresentation, toCalendarEvent } from '../src/items/item-model.js'
 import { contrastingTextColor } from '../src/items/tag-colors.js'
 
 const week = { start: new Date('2026-12-06T00:00:00Z'), end: new Date('2026-12-13T00:00:00Z') }
+
+test('event visibility applies independently to Month, Week and Day without saved filters', () => {
+  const filter = eventFilterForViews({})
+  const views = ['dayGridMonth', 'timeGridWeek', 'timeGridDay', 'listWeek', 'resourceTimelineWeek', 'resourceTimelineMonth']
+  function visibleViews(visibleIn) {
+    const event = toCalendarEvent({ id: 1, start: week.start.toISOString(), visibleIn }, [])
+    return views.filter(type => filter({ event, view: { type } }))
+  }
+  assert.deepEqual(visibleViews(undefined), views)
+  assert.deepEqual(visibleViews({ month: false }), views.slice(1))
+  assert.deepEqual(visibleViews({ week: false }), views.filter(view => view !== 'timeGridWeek'))
+  assert.deepEqual(visibleViews({ day: false }), views.filter(view => view !== 'timeGridDay'))
+  assert.deepEqual(visibleViews({ month: false, week: false, day: false }), views.slice(3))
+})
+
+test('event visibility and the existing per-view tag and state filters must both allow an item', () => {
+  const filter = eventFilterForViews({
+    dayGridMonth: { excludedStates: [], excludedTagIds: ['personal'] },
+    timeGridWeek: { excludedStates: [], excludedTagIds: ['personal'] },
+    listWeek: { excludedStates: ['todo'], excludedTagIds: [] },
+    resourceTimelineMonth: { excludedStates: [], excludedTagIds: ['work', 'personal'] },
+  })
+  const event = toCalendarEvent({
+    id: 1, start: week.start.toISOString(), tagIds: ['work', 'personal'],
+    visibleIn: { month: false, week: true, day: true },
+  }, [{ id: 'work' }, { id: 'personal' }])
+  const shown = type => filter({ event, view: { type } })
+  assert.equal(shown('dayGridMonth'), false)
+  assert.equal(shown('timeGridWeek'), true)
+  assert.equal(shown('listWeek'), false)
+  assert.equal(shown('resourceTimelineMonth'), false)
+})
 
 test('the highest-priority checked tag colors a mixed calendar item without changing its tags or group', () => {
   const tags = [

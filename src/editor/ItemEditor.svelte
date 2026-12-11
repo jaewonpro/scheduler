@@ -14,6 +14,7 @@
   import { preserveEditorFocus } from './editor-focus.js'
   import { itemDateWarnings, itemStates } from '../items/item-model.js'
   import { showToast } from '../ui/toasts.js'
+  import { defaultVisibility } from '../../shared/event-visibility.mjs'
   import { inheritParentGroup } from '../../shared/group-tags.mjs'
   import { parentChoices } from './fields/parent-choices.js'
 
@@ -21,6 +22,7 @@
   const initial = untrack(() => item)
   const draft = $state({
     ...initial,
+    visibleIn: { ...defaultVisibility, ...initial.visibleIn },
     parentId: initial.parentId ?? '',
     tagIds: [...(initial.tagIds ?? [])],
     steps: initial.steps.map(step => ({ ...step })),
@@ -380,6 +382,7 @@
       })
       if (!saved) return false
       const next = structuredClone(saved)
+      next.visibleIn = { ...defaultVisibility, ...saved.visibleIn }
       // Keep spaces at the caret so typing the next word can continue after an idle save.
       if (editingTitle && record.title.trim() === next.title) next.title = record.title
       const editingStep = record.steps[pageIndex]
@@ -453,6 +456,18 @@
               {/each}
             </select>
           </label>
+          <div class="visibility-field" role="group" aria-label="Visible in">
+            <span>Visible in</span>
+            <div class="visibility-buttons">
+              {#each ['Month', 'Week', 'Day'] as label}
+                {@const view = label.toLowerCase()}
+                <button type="button" aria-label={label} title={label} aria-pressed={draft.visibleIn[view]}
+                  onclick={() => updateField(draft.visibleIn, view, !draft.visibleIn[view])}>
+                  {label[0]}<span>{label.slice(1)}</span>
+                </button>
+              {/each}
+            </div>
+          </div>
         </fieldset>
         <TagPicker {tags} busy={managingTag}
           disabled={$connection.offline}
@@ -555,9 +570,13 @@
   .item-id { font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .form-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
   .body { flex: 1 0 auto; display: flex; flex-direction: column; gap: 7.5px; min-width: 0; margin: 0; border: 0; padding: var(--footer-gap) 12px; }
-  .item-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 6px 12px; min-width: 0; border: 0; margin: 0; padding: 0; }
-  label, h3, .end-date-field { font-size: 13px; font-weight: 600; }
-  .item-fields label, .end-date-field { display: grid; min-width: 0; gap: 5px; }
+  .item-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 12px; min-width: 0; border: 0; margin: 0; padding: 0; }
+  label, h3, .end-date-field, .visibility-field { font-size: 13px; font-weight: 600; }
+  .item-fields label, .end-date-field, .visibility-field { display: grid; min-width: 0; gap: 5px; }
+  .visibility-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .visibility-buttons button { height: 36px; padding: 0; border: 1px solid var(--control-border); border-radius: 5px; background: var(--surface); color: var(--text-muted); }
+  .visibility-buttons button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .visibility-buttons button:enabled:hover { box-shadow: inset 0 0 0 1px currentColor; }
   .end-date-heading { display: flex; align-items: center; gap: 2px; }
   .clear-date { display: grid; place-items: center; width: 24px; height: 24px; margin-block: -4px; padding: 0; border: 0; border-radius: 4px; color: var(--text-muted); background: transparent; font-size: 17px; line-height: 1; }
   .clear-date:enabled:hover { color: var(--text); background: var(--surface-hover); }
@@ -584,16 +603,16 @@
   .confirm-delete { border-color: var(--danger-fill); background: var(--danger-fill); color: var(--on-danger); }
   .save { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   button:disabled { cursor: wait; opacity: .7; }
-  @container (max-width: 690px) {
-    .item-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .item-fields > :global(:last-child) { grid-column: 1 / -1; }
-  }
   @container (max-width: 570px) {
     header, footer { padding-inline: 15px; }
     .body { padding-inline: 15px; padding-top: 15px; }
   }
   @container (max-width: 460px) {
-    .item-fields { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+    .item-fields { row-gap: 4px; }
+    .item-fields > label:first-child, .end-date-field { grid-column: 1 / -1; }
+  }
+  @container (max-width: 390px) {
+    .visibility-buttons span { display: none; }
   }
   @container (max-width: 360px) {
     .metadata { max-width: calc(100% - 5rem); column-gap: 6px; }

@@ -370,7 +370,11 @@
     get eventFilter() { return filterEvents },
     eventDrop: persistEdit,
     eventResize: persistEdit,
-    loading: (active) => { loading = active },
+    loading(active) {
+      loading = active
+      // A saved visibility change can remove a selected item from this view.
+      if (!active) tick().then(selection.prune)
+    },
     eventSources: [rangeSource],
     dayMaxEvents: true,
     slotMinTime: '06:00',

@@ -28,6 +28,16 @@ test('detects changes to the edited page, including deletion', () => {
   }
 })
 
+test('line endings alone do not cause a conflict, but changed Markdown still does', () => {
+  const before = page('first', 'Intro\r\n\r\nKeep  \r\nNext')
+  const after = page('first', 'Intro\r\n\r\nKeep  \r\nNew text')
+  const patch = descriptionEdits([before], [after])
+  for (const latest of ['Intro\n\nKeep  \nNext', 'Intro\n\nKeep  \nNew text']) {
+    assert.deepEqual(mergeDescriptionEdits([page('first', latest)], patch), [after])
+  }
+  assert.throws(() => mergeDescriptionEdits([page('first', 'Intro\n\nKeep\nNext')], patch), { status: 409 })
+})
+
 test('adding, moving, and removing pages retains independent text edits', () => {
   const latest = page('second', 'Notes added later')
   const patch = descriptionEdits(base, [third, second])

@@ -86,17 +86,23 @@ test('the same store handle can retry initialization after a failed open', async
   }
 })
 
-test('existing SQLite records retain workflow, exact text, missing fields and issued IDs across restarts', async t => {
+test('legacy SQLite notes use LF and retain other text, workflow, missing fields and issued IDs across restarts', async t => {
   const { dir, open } = await temporaryCalendar(t)
   const dbFile = join(dir, 'calendar.sqlite')
   const pages = [
-    { id: 'z', markdown: '  # 자료\r\n\r\n* one  \r\n* two\r\n' },
-    { id: 'a', markdown: '**Now** building\r\n\r\n' },
+    { id: 'z', markdown: '  # 자료\r\n\r* one  \n* two\r\n' },
+    { id: 'a', markdown: '**Now** building\r\n\r' },
     { id: 'm', markdown: '  | A\u0000B 📅 |\r\n' },
+  ]
+  const lfPages = [
+    { id: 'z', markdown: '  # 자료\n\n* one  \n* two\n' },
+    { id: 'a', markdown: '**Now** building\n\n' },
+    { id: 'm', markdown: '  | A\u0000B 📅 |\n' },
   ]
   const steps = pages.map(({ id }, i) => ({ id, state: ['todo', 'wip', 'done'][i], stateName: ['Plan', 'Build', 'Ship'][i] }))
   const tagId = 'Engineering / 제품'
-  const tagNotes = '\r\n# Notes 📅\r\n\r\nA\u0000B\udfff  \r\n'
+  const tagNotes = '\r\n# Notes 📅\n\rA\u0000B\udfff  \r\n'
+  const lfTagNotes = '\n# Notes 📅\n\nA\u0000B\udfff  \n'
   const tag = { id: tagId, name: 'Engineering', isGroup: true, modifiedAt: 410, descriptionMarkdown: tagNotes }
   const child = {
     id: 3, title: 'Worker', start: '2026-12-09T20:00:00+09:00', end: null, createdAt: start,
@@ -108,7 +114,7 @@ test('existing SQLite records retain workflow, exact text, missing fields and is
   })
   const client = open(dbFile)
   const detail = await client('GET', '/api/events/3')
-  assert.deepEqual(detail, { ...child, state: 'wip', stateName: 'Build' })
+  assert.deepEqual(detail, { ...child, descriptionPages: lfPages, state: 'wip', stateName: 'Build' })
   const { descriptionPages, ...rest } = detail
   const range = new URLSearchParams({ start: '2026-12-09T10:00:00Z', end: '2026-12-09T12:00:00Z' })
   assert.deepEqual(await client('GET', '/api/events?' + range), [{ ...rest, descriptionPreview: 'Now building' }])
@@ -119,7 +125,11 @@ test('existing SQLite records retain workflow, exact text, missing fields and is
   const [listedTag] = await client('GET', '/api/tags')
   assert.equal(Object.hasOwn(listedTag, 'descriptionMarkdown'), false)
   const tagPath = '/api/tags/' + encodeURIComponent(tagId)
-  assert.equal((await client('GET', tagPath)).descriptionMarkdown, tagNotes)
+  const tagDetail = await client('GET', tagPath)
+  assert.equal(tagDetail.descriptionMarkdown, lfTagNotes)
+  assert.equal(tagDetail.modifiedAt, 410)
+  assert.deepEqual(await client('PATCH', tagPath, { descriptionMarkdown: lfTagNotes, expectedModifiedAt: 410 }), tagDetail)
+  assert.deepEqual(await client('PATCH', '/api/events/3', { descriptionPages: lfPages, expectedModifiedAt: 430 }), detail)
   const changed = await client('PATCH', '/api/events/3', { title: 'Saved in SQLite', expectedModifiedAt: 430 })
   await client('DELETE', tagPath + '?expectedModifiedAt=410')
   await client.close()
@@ -136,8 +146,73 @@ test('existing SQLite records retain workflow, exact text, missing fields and is
   assert.equal(item.title, changed.title)
   assert.deepEqual(item.tagIds, [])
   assert.ok(item.modifiedAt > changed.modifiedAt)
-  assert.deepEqual(item.descriptionPages, pages)
+  assert.deepEqual(item.descriptionPages, lfPages)
   assert.deepEqual(await restarted('GET', '/api/tags'), [])
   assert.equal((await restarted('POST', '/api/events', { title: 'Next', start })).id, 102)
   assert.equal((await restarted('POST', '/api/tags', { name: 'Next tag' })).id, 't99')
+})
+
+test('creating and replacing event and tag notes stores LF and ignores line-ending-only changes', async t => {
+  const { dir, open } = await temporaryCalendar(t)
+  const client = open()
+  const pages = markdown => [{ id: 'notes', markdown }]
+  const mixed = '  First  \r\nsecond\rthird\n'
+  const lf = '  First  \nsecond\nthird\n'
+  const event = await client('POST', '/api/events', { title: 'Event', start, descriptionPages: pages(mixed) })
+  const tag = await client('POST', '/api/tags', { name: 'Tag', descriptionMarkdown: mixed })
+  assert.deepEqual(event.descriptionPages, pages(lf))
+  assert.equal(tag.descriptionMarkdown, lf)
+
+  const db = new DatabaseSync(join(dir, 'calendar.sqlite'), { readOnly: true })
+  try {
+    function checkStored(expected) {
+      assert.equal(db.prepare('SELECT markdown FROM event_pages WHERE event_id=?').get(event.id).markdown, expected)
+      assert.equal(db.prepare('SELECT description_markdown FROM tags WHERE id=?').get(tag.id).description_markdown, expected)
+    }
+    checkStored(lf)
+    const patchEvent = markdown => client('PATCH', '/api/events/' + event.id, {
+      descriptionPages: pages(markdown), expectedModifiedAt: event.modifiedAt,
+    })
+    const patchTag = descriptionMarkdown => client('PATCH', '/api/tags/' + tag.id, {
+      descriptionMarkdown, expectedModifiedAt: tag.modifiedAt,
+    })
+    assert.deepEqual(await patchEvent(mixed), event)
+    assert.deepEqual(await patchTag(mixed), tag)
+
+    const revised = 'Updated\r\n\r' + mixed
+    const expected = 'Updated\n\n' + lf
+    const saved = await patchEvent(revised)
+    const savedTag = await patchTag(revised)
+    assert.deepEqual(saved.descriptionPages, pages(expected))
+    assert.equal(savedTag.descriptionMarkdown, expected)
+    assert.ok(saved.modifiedAt > event.modifiedAt)
+    assert.ok(savedTag.modifiedAt > tag.modifiedAt)
+    checkStored(expected)
+  } finally {
+    db.close()
+  }
+})
+
+test('page edits use offsets in the original CRLF guard and store the edited text with LF', async t => {
+  const { dir, open } = await temporaryCalendar(t)
+  const client = open()
+  const before = '📅\r\nold\r\nlast\r\n'
+  const event = await client('POST', '/api/events', {
+    title: 'Plan', start, descriptionPages: [{ id: 'notes', markdown: '📅\nold\nlast\n' }],
+  })
+  const offset = before.indexOf('old')
+  const after = { start: offset, end: offset + 3, text: 'new\r\nmiddle\rmore' }
+  const saved = await client('PATCH', '/api/events/' + event.id, {
+    expectedModifiedAt: event.modifiedAt, pageEdits: { changes: [{ id: 'notes', before, after }] },
+  })
+  const expected = '📅\nnew\nmiddle\nmore\nlast\n'
+  assert.deepEqual(saved.descriptionPages, [{ id: 'notes', markdown: expected }])
+  assert.ok(saved.modifiedAt > event.modifiedAt)
+  assert.equal((await client('GET', '/api/events'))[0].descriptionPreview, '📅 new middle more last')
+  const db = new DatabaseSync(join(dir, 'calendar.sqlite'), { readOnly: true })
+  try {
+    assert.equal(db.prepare('SELECT markdown FROM event_pages WHERE event_id=?').get(event.id).markdown, expected)
+  } finally {
+    db.close()
+  }
 })

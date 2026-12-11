@@ -1,4 +1,5 @@
 import { ApiError } from '../../error.mjs'
+import { normalizeLineEndings } from '../descriptions/line-endings.mjs'
 import { groupIdSet, groupTagIds } from '../tags/groups.mjs'
 import { modifiedAtOf } from '../versioning.mjs'
 import { defaultVisibility } from './visibility.mjs'
@@ -72,7 +73,7 @@ function normalizedWorkflow(input) {
   return {
     steps: steps.map(({ id, state, stateName }) => ({ id, state, stateName: stateName.trim() })),
     currentPageId,
-    descriptionPages: pages.map(({ id, markdown }) => ({ id, markdown })),
+    descriptionPages: pages.map(({ id, markdown }) => ({ id, markdown: normalizeLineEndings(markdown) })),
   }
 }
 

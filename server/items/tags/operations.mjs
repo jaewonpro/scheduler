@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { ApiError } from '../../error.mjs'
 import { creationRequest, findCreation, rememberCreation } from '../creation-receipts.mjs'
+import { normalizeLineEndings } from '../descriptions/line-endings.mjs'
 import { nextModifiedAt, requireDeletionVersion, requireVersion } from '../versioning.mjs'
 
 const defaults = { descriptionMarkdown: '', priority: 0, color: '#14b8a6', isGroup: false }
@@ -43,6 +44,7 @@ function applyTagChanges(previous, changes) {
     throw new ApiError(400, 'Use a six-digit hex color for the tag.')
   }
   tag.name = tag.name.trim()
+  tag.descriptionMarkdown = normalizeLineEndings(tag.descriptionMarkdown)
   return tag
 }
 

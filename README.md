@@ -50,6 +50,8 @@ Both servers use `data/calendar.sqlite` by default. The standalone server looks 
 
 A new database starts with no events or tags. Existing databases open with their saved items, tags, descriptions, and ID counters.
 
+The API returns item and tag descriptions with LF line endings and converts CRLF or CR to LF when saving Markdown. Reading older notes leaves their stored text and modification timestamps untouched. Blank lines and trailing spaces are preserved.
+
 Set `CALENDAR_DB_FILE` to use a different SQLite database. Keep it outside `public` and the build output. If you previously selected a custom store using `CALENDAR_DATA_FILE`, point `CALENDAR_DB_FILE` to its existing SQLite file (for example, `work.json.sqlite`).
 
 To back up the current calendar, stop the server cleanly and copy the database.

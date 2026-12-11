@@ -1,3 +1,4 @@
+import { normalizeLineEndings } from '../../items/descriptions/line-endings.mjs'
 import { descriptionPreview } from '../../items/descriptions/preview.mjs'
 import { modifiedAtOf, nextModifiedAt } from '../../items/versioning.mjs'
 import { workflowFor } from '../../items/events/workflow.mjs'
@@ -157,7 +158,7 @@ export class CalendarRecords {
       const item = items.get(page.event_id)
       const id = decode(page.page_id)
       item.steps.push({ id, state: page.state, stateName: decode(page.state_name) })
-      if (details) item.descriptionPages.push({ id, markdown: decode(page.markdown) })
+      if (details) item.descriptionPages.push({ id, markdown: normalizeLineEndings(decode(page.markdown)) })
     }
     for (const link of this.#sql(`SELECT event_id, tag_id FROM event_tags ${selection} ORDER BY event_id, position`).all(...args)) {
       items.get(link.event_id).tagIds.push(decode(link.tag_id))
@@ -280,7 +281,7 @@ export class CalendarRecords {
         id: decode(row.id), name: decode(row.name), priority: row.priority, color: row.color,
         isGroup: !!row.is_group, modifiedAt: row.modified_at,
       }
-      if (details) tag.descriptionMarkdown = decode(row.description_markdown)
+      if (details) tag.descriptionMarkdown = normalizeLineEndings(decode(row.description_markdown))
       return tag
     })
   }

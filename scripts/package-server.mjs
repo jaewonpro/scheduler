@@ -8,6 +8,7 @@ const source = join(project, 'server')
 const previewPath = 'items/descriptions/preview.mjs'
 const preview = join(source, previewPath)
 const sharedModules = new Map([
+  [join(source, 'items', 'descriptions', 'line-endings.mjs'), join(project, 'shared', 'line-endings.mjs')],
   [join(source, 'items', 'events', 'visibility.mjs'), join(project, 'shared', 'event-visibility.mjs')],
   [join(source, 'items', 'events', 'workflow.mjs'), join(project, 'shared', 'workflow.mjs')],
   [join(source, 'items', 'tags', 'groups.mjs'), join(project, 'shared', 'group-tags.mjs')],

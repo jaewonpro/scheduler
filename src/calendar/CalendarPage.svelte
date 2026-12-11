@@ -66,7 +66,6 @@
   let filterEvents = $derived(eventFilterForViews(filtersByView))
   const rangeSource = eventSource(reportLoadError, receiveTags, () =>
     excludedTagsFor(calendar?.getOption('view') ?? activeView))
-  let tagsLoaded = $state(false)
   let groupResources = $derived(groupTags(tags).map(tag => ({
     id: tag.id, title: tag.name, extendedProps: { tag },
   })))
@@ -91,7 +90,6 @@
     rangeSource.cancel()
     selection.clear()
     tags = []
-    tagsLoaded = false
     loading = false
     retainRange = false
   }
@@ -187,7 +185,6 @@
   function receiveTags(definitions) {
     // Replacing identical resources remounts the timeline rows and loses keyboard focus.
     if (JSON.stringify(definitions) !== JSON.stringify(tags)) tags = definitions
-    tagsLoaded = true
   }
 
   function openSlot(slot) {
@@ -386,7 +383,7 @@
 <svelte:document oncopy={commands.copyOrCut} oncut={commands.copyOrCut} onpaste={commands.paste} />
 <svelte:window onblur={commands.forgetClipboard} onhashchange={() => answerDeletion(false)} />
 
-<div class="hero-calendar calendar-panel" role="presentation" bind:this={calendarSurface}
+<div class="hero-calendar calendar-panel" role="presentation" aria-busy={loading} bind:this={calendarSurface}
   tabindex="-1"
   onpointerdowncapture={e => { movedPointer = false; commands.resetPasteKey(); selection.pointerDown(e) }}
   onpointermovecapture={selection.pointerMove} onpointerupcapture={selection.pointerUp}
@@ -489,10 +486,6 @@
       style:left={box.left + 'px'} style:top={box.top + 'px'}
       style:width={box.right - box.left + 'px'} style:height={box.bottom - box.top + 'px'}></div>
   {/if}
-  {#if tagsLoaded && section === 'timeline' && !groupResources.length}
-    <p role="status">Enable “Is group” in the tag editor to show a group on the timeline.</p>
-  {/if}
-  {#if loading}<p role="status">Loading events…</p>{/if}
 </div>
 
 <dialog class="delete-prompt" bind:this={deleteDialog} aria-labelledby="calendar-delete-title"

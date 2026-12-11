@@ -102,14 +102,10 @@
   }
 </script>
 
-{#if ready}
-  {#if View}
-    <View {items} {tags} {selectedItemId} {onOpenItem} onMove={move} {dark} />
-  {:else if loadingView}
-    <p role="status">Loading view…</p>
-  {/if}
-{:else if $connection.offline}
+{#if ready && View}
+  <View {items} {tags} {selectedItemId} {onOpenItem} onMove={move} {dark} />
+{:else if !ready && $connection.offline}
   <p role="status">Reconnect to load tasks.</p>
-{:else if loading}
-  <p role="status">Loading tasks…</p>
+{:else if loading || loadingView}
+  <div role="status" aria-busy="true"></div>
 {/if}

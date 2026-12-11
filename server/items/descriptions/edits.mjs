@@ -1,4 +1,5 @@
 import { ApiError } from '../../error.mjs'
+import { normalizeLineEndings } from './line-endings.mjs'
 
 function invalid() {
   throw new ApiError(400, 'Provide valid description page changes.')
@@ -14,6 +15,10 @@ function validIds(ids) {
 
 function sameOrder(a, b) {
   return a.length === b.length && a.every((id, i) => id === b[i])
+}
+
+function sameMarkdown(a, b) {
+  return a === b || (a !== null && b !== null && normalizeLineEndings(a) === normalizeLineEndings(b))
 }
 
 function replacement(before, after) {
@@ -52,10 +57,11 @@ export function mergeDescriptionEdits(currentPages, edits) {
   }
 
   for (const { id, before, after } of edits.changes) {
+    // Older clients count CRLF as two characters. Apply their offsets before normalizing.
     const next = replacement(before, after)
     if (!order && (before === null || next === null)) invalid()
     const latest = current.get(id) ?? null
-    if (latest !== before && latest !== next) conflict()
+    if (!sameMarkdown(latest, before) && !sameMarkdown(latest, next)) conflict()
     if (next === null) current.delete(id)
     else current.set(id, next)
   }

@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte'
-  import { createDescriptionEditor, editMarkdownSource, loadRichMarkdown, textareaValue } from './description-markdown.js'
+  import { normalizeLineEndings } from '../../../shared/line-endings.mjs'
+  import { createDescriptionEditor, loadRichMarkdown } from './description-markdown.js'
 
   let { value = $bindable(''), onEdit, label = 'Description', disabled = false, toolbar, fill = false } = $props()
   let element = $state()
@@ -20,16 +21,9 @@
   export function flush() {
     syncPendingInput()
     if (!dirty || !editor) return
-    lastValue = editor.getMarkdown()
+    lastValue = normalizeLineEndings(editor.getMarkdown())
     value = lastValue
     dirty = false
-  }
-
-  function editSource(input) {
-    const markdown = editMarkdownSource(value, input)
-    if (markdown === value) return
-    value = markdown
-    onEdit()
   }
 
   const formats = [
@@ -93,8 +87,7 @@
   {/if}
   {#if sourceMode}
     <span class="source-label">Markdown source</span>
-    <textarea aria-label={label} {disabled} value={textareaValue(value)}
-      oninput={event => editSource(event.currentTarget.value)}></textarea>
+    <textarea aria-label={label} {disabled} bind:value oninput={onEdit}></textarea>
   {:else}
     {#if !toolbar}
       <div class="formatting" role="group" aria-label={label + ' formatting'}>

@@ -88,25 +88,25 @@
 </dialog>
 
 <style>
-  dialog { box-sizing: border-box; width: min(31rem, calc(100% - 2rem)); height: min(29rem, calc(100dvh - 2rem)); margin: auto; padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--dialog-shadow); }
-  dialog::backdrop { background: var(--backdrop); }
+  dialog { box-sizing: border-box; width: min(31rem, calc(100% - 2rem)); height: min(29rem, calc(100dvh - 2rem)); margin: auto; padding: 0; color: var(--text-primary); background: var(--bg-surface); border: 1px solid var(--border-grid); border-radius: 14px; box-shadow: var(--shadow-dialog); }
+  dialog::backdrop { background: var(--bg-backdrop); }
   .panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; height: 100%; }
   header { padding: .45rem 1.25rem; }
   h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.025em; }
-  .search { display: flex; flex: none; align-items: center; gap: .5rem; margin: 0 1.25rem .65rem; padding: 0 .65rem; border: 1px solid var(--control-border); border-radius: 6px; color: var(--text-muted); }
-  .search:focus-within { border-color: var(--focus-ring); }
-  input { flex: 1; min-width: 0; padding: .55rem 0; color: var(--text); border: 0; outline: none; background: transparent; font: inherit; font-size: .875rem; }
+  .search { display: flex; flex: none; align-items: center; gap: .5rem; margin: 0 1.25rem .65rem; padding: 0 .65rem; border: 1px solid var(--border-control); border-radius: 6px; color: var(--text-muted); }
+  .search:focus-within { border-color: var(--outline-focus); }
+  input { flex: 1; min-width: 0; padding: .55rem 0; color: var(--text-primary); border: 0; outline: none; background: transparent; font: inherit; font-size: .875rem; }
   ul { margin: 0 .8rem; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
   button { font: inherit; cursor: pointer; }
   li button { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .65rem .55rem; border: 0; border-radius: 5px; color: inherit; background: transparent; text-align: left; font-size: .875rem; }
-  li button:hover, li button:focus-visible, li .selected { background: var(--surface-hover); }
-  :global(.workspace.light) li button:is(:hover, :focus-visible, .selected) .id { color: var(--light-accent); }
-  li button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  li button:hover, li button:focus-visible, li .selected { background: var(--bg-hover); }
+  li button:is(:hover, :focus-visible, .selected) .id { color: var(--text-action); }
+  li button:focus-visible { outline: 2px solid var(--outline-focus); outline-offset: -2px; }
   .name { flex: 1; overflow-wrap: anywhere; }
   .current, .id { flex: none; font-size: .76rem; color: var(--text-muted); }
   .id { font-variant-numeric: tabular-nums; }
   p { margin: .65rem .55rem; font-size: .875rem; color: var(--text-muted); }
-  footer { display: flex; justify-content: flex-end; align-items: center; gap: .5rem; margin-top: .4rem; padding: .45rem 1.25rem; border-top: 1px solid var(--line); }
-  footer button { padding: .45rem .9rem; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); color: inherit; font-size: .85rem; font-weight: 600; }
-  .remove { margin-right: auto; padding-inline: 0; border-color: transparent; color: var(--accent-text); }
+  footer { display: flex; justify-content: flex-end; align-items: center; gap: .5rem; margin-top: .4rem; padding: .45rem 1.25rem; border-top: 1px solid var(--border-grid); }
+  footer button { padding: .45rem .9rem; border: 1px solid var(--border-control); border-radius: 6px; background: var(--bg-surface); color: inherit; font-size: .85rem; font-weight: 600; }
+  .remove { margin-right: auto; padding-inline: 0; border-color: transparent; color: var(--text-action); }
 </style>

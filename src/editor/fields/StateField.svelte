@@ -27,17 +27,16 @@
   .label { flex: none; font-size: 13px; font-weight: 600; }
   .control {
     display: flex; align-items: stretch; box-sizing: border-box; min-width: 0; height: 30px;
-    border: 1px solid var(--control-border); border-radius: 5px; background: var(--surface);
+    border: 1px solid var(--border-control); border-radius: 5px; background: var(--bg-surface);
   }
-  .control:focus-within { border-color: var(--focus-ring); outline: 2px solid var(--accent-soft); }
+  .control:focus-within { border-color: var(--outline-focus); outline: 2px solid var(--bg-active); }
   .control.disabled { opacity: .65; }
   button, input { box-sizing: border-box; border: 0; background: transparent; color: inherit; font: inherit; }
   button { display: grid; place-items: center; width: 34px; padding: 0; border-radius: 4px; font-size: 16px; }
   button:enabled { cursor: pointer; }
-  button:enabled:hover { background: var(--surface-hover); }
-  :global(.workspace.light) button:enabled:hover { box-shadow: inset 0 -2px var(--light-accent); }
+  button:enabled:hover { background: var(--bg-hover); }
   input { flex: 1; min-width: 0; padding: 0 6px; border-radius: 4px; font-size: 13px; }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--outline-focus); outline-offset: -2px; }
   input::placeholder { color: var(--text-muted); opacity: 1; }
   @media (forced-colors: active) {
     .control:focus-within, button:focus-visible, input:focus-visible { outline-color: Highlight; }

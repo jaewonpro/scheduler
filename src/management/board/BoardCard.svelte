@@ -68,8 +68,8 @@
     gap: 5px;
     padding: 6px;
     border-inline-start: 4px solid var(--card-accent);
-    background: color-mix(in srgb, var(--card-accent) 6%, var(--card-surface));
-    color: var(--card-text);
+    background: color-mix(in srgb, var(--card-accent) 6%, var(--bg-card));
+    color: var(--text-primary);
     font-family: inherit;
   }
   .summary { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; gap: 3px; }
@@ -92,7 +92,7 @@
     font-size: 12px;
     cursor: pointer;
   }
-  .state-action:enabled:hover, .state-action:focus-visible { background: var(--card-action-hover); }
+  .state-action:enabled:hover, .state-action:focus-visible { background: var(--bg-hover); }
   .state-action:disabled { cursor: not-allowed; }
   .state-action[aria-busy="true"] { cursor: wait; }
   .state-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -1,8 +1,1 @@
 # TODO
-
-I'm starting to think tags should have properties like being a "group" or being a "priority". 
-which each we can apply as resource for timeline and tasks view. 
-
-editor's heading texts have too much margin top/bottom. 
-noticed the state chips. use green -> yellow -> blue -> red. similar to how their emojis generally are.
-we can have state text removed from board view's item.

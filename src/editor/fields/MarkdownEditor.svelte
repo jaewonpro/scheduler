@@ -104,20 +104,20 @@
 </div>
 
 <style>
-  .markdown-editor { border: 1px solid var(--control-border); border-radius: 6px; overflow: hidden; background: var(--surface); }
-  .markdown-editor:focus-within { border-color: var(--focus-ring); }
-  .formatting, .source-label, .page-toolbar { display: flex; gap: 2px; padding: 4px 7px; background: var(--surface-muted); border-bottom: 1px solid var(--line); }
+  .markdown-editor { border: 1px solid var(--border-control); border-radius: 6px; overflow: hidden; background: var(--bg-surface); }
+  .markdown-editor:focus-within { border-color: var(--outline-focus); }
+  .formatting, .source-label, .page-toolbar { display: flex; gap: 2px; padding: 4px 7px; background: var(--bg-canvas); border-bottom: 1px solid var(--border-grid); }
   .source-label { align-items: center; min-height: 26px; color: var(--text-muted); font-size: 12px; }
   .formatting button { cursor: pointer; min-width: 28px; height: 26px; padding: 0 5px; border: 0; border-radius: 3px; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; }
   .formatting .bold { font-weight: 750; }
   .formatting .italic { font-style: italic; }
-  .formatting button:hover, .formatting button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-text); }
+  .formatting button:hover, .formatting button[aria-pressed=true] { background: var(--bg-active); color: var(--text-action); }
   .surface :global(.tiptap), textarea {
     min-height: 76px;
     max-height: min(32dvh, 260px);
     overflow-y: auto;
     padding: 10px 12px;
-    color: var(--text);
+    color: var(--text-primary);
     font-size: 14px;
     line-height: 1.55;
     overflow-wrap: anywhere;
@@ -130,6 +130,9 @@
   .surface :global(.tiptap > :first-child) { margin-top: 0; }
   .surface :global(.tiptap > :last-child) { margin-bottom: 0; }
   .surface :global(.tiptap p) { margin: .5em 0; }
+  .surface :global(.tiptap :is(h1, h2, h3, h4, h5, h6)) { margin-block: 8px 2px; line-height: 1.25; }
+  /* Keep the following block's default margin from widening the gap. */
+  .surface :global(.tiptap :is(h1, h2, h3, h4, h5, h6) + :is(p, ul, ol, pre, blockquote)) { margin-block-start: 0; }
   .surface :global(.tiptap ul), .surface :global(.tiptap ol) { padding-inline-start: 1.5em; }
   .surface :global(.tiptap pre) { white-space: pre-wrap; }
 </style>

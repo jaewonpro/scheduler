@@ -77,11 +77,11 @@
     return draft.id == null || autosave.flush()
   }
 
-  export function saveNow(focusedDialog) {
+  export async function saveNow(focusedDialog) {
     if (missing || (focusedDialog && focusedDialog !== dialog) || fieldsDisabled || composing) return
     markdownEditor?.syncPendingInput()
     if (draft.id == null) dialog.querySelector('form').requestSubmit()
-    else autosave.flush()
+    else if (await autosave.flush() && dialog?.open) onClose()
   }
 
   export function scheduleReviewedChanges() {
@@ -155,13 +155,9 @@
   async function submit(event) {
     event.preventDefault()
     if (fieldsDisabled || composing || creating || (missing ? !recoveryRequested : draft.id != null)) return
-    const recovering = missing
     creating = saveDraft()
     try {
-      if (await creating && recovering) {
-        await tick()
-        if (document.activeElement === document.body || document.activeElement === dialog) nameField.focus({ preventScroll: true })
-      }
+      if (await creating && dialog?.open) onClose()
     } finally {
       creating = null
     }
@@ -233,36 +229,36 @@
     margin: auto;
     padding: 0;
     overflow: auto;
-    color: var(--text);
-    background: var(--surface);
-    border: 1px solid var(--line);
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-grid);
     border-radius: 14px;
-    box-shadow: var(--dialog-shadow);
+    box-shadow: var(--shadow-dialog);
   }
-  dialog::backdrop { background: var(--backdrop); }
+  dialog::backdrop { background: var(--bg-backdrop); }
   form { --inset: 12px; --footer-gap: 6px; display: flex; flex-direction: column; max-height: calc(100dvh - 36px); }
   header, footer { display: flex; flex: none; align-items: center; gap: 8px; padding-inline: var(--inset); }
-  header { justify-content: space-between; padding-block: 5px; border-bottom: 1px solid var(--line); }
+  header { justify-content: space-between; padding-block: 5px; border-bottom: 1px solid var(--border-grid); }
   h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.025em; }
   button { cursor: pointer; color: inherit; }
   button:disabled { opacity: .6; cursor: default; }
   .form-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .fields { display: grid; gap: 7.5px; padding: var(--footer-gap) var(--inset); margin: 0; border: 0; min-width: 0; }
   .fields label, .description-field { display: grid; gap: 5px; min-width: 0; }
-  .fields label, .description-field > span { color: var(--text); font-size: .85rem; font-weight: 600; }
-  input:not([type=checkbox]) { box-sizing: border-box; width: 100%; height: 2.25rem; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); padding: .35rem .6rem; color: var(--text); }
+  .fields label, .description-field > span { color: var(--text-primary); font-size: .85rem; font-weight: 600; }
+  input:not([type=checkbox]) { box-sizing: border-box; width: 100%; height: 2.25rem; border: 1px solid var(--border-control); border-radius: 6px; background: var(--bg-surface); padding: .35rem .6rem; color: var(--text-primary); }
   input[type=color] { padding: .2rem; cursor: pointer; }
-  input[type=checkbox] { accent-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent-control); }
   .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .fields .group { display: flex; align-items: center; gap: .4rem; }
   .group input { margin: 0; }
   #tag-delete-question { flex: 1 1 12rem; margin: 0; font-size: 13px; }
-  footer { justify-content: flex-end; flex-wrap: wrap; padding-block: var(--footer-gap); border-top: 1px solid var(--line); }
+  footer { justify-content: flex-end; flex-wrap: wrap; padding-block: var(--footer-gap); border-top: 1px solid var(--border-grid); }
   footer[hidden] { display: none; }
-  footer button { padding: .45rem .9rem; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); font-size: .85rem; font-weight: 600; }
-  footer .primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-  .delete { margin-inline-end: auto; color: var(--danger); }
-  .confirm-delete { border-color: var(--danger-fill); background: var(--danger-fill); color: var(--on-danger); }
+  footer button { padding: .45rem .9rem; border: 1px solid var(--border-control); border-radius: 6px; background: var(--bg-surface); font-size: .85rem; font-weight: 600; }
+  footer .primary { border-color: var(--bg-brand); background: var(--bg-brand); color: var(--text-on-brand); }
+  .delete { margin-inline-end: auto; color: var(--text-danger); }
+  .confirm-delete { border-color: var(--bg-danger); background: var(--bg-danger); color: var(--text-on-danger); }
   @media (max-width: 570px) {
     form { --inset: 15px; }
   }

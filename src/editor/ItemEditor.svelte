@@ -549,26 +549,26 @@
 {/if}
 
 <style>
-  dialog { box-sizing: border-box; container-type: inline-size; width: calc(100% - 16px); max-width: none; height: calc(100dvh - 16px); max-height: none; margin: auto; border: 1px solid var(--line); border-radius: 12px; padding: 0; overflow: hidden; color: var(--text); background: var(--surface); box-shadow: var(--dialog-shadow); }
+  dialog { box-sizing: border-box; container-type: inline-size; width: calc(100% - 16px); max-width: none; height: calc(100dvh - 16px); max-height: none; margin: auto; border: 1px solid var(--border-grid); border-radius: 12px; padding: 0; overflow: hidden; color: var(--text-primary); background: var(--bg-surface); box-shadow: var(--shadow-dialog); }
   dialog[open]:not(:modal) { position: relative; inset: auto; width: 100%; height: 100%; min-width: 0; min-height: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
-  dialog::backdrop { background: var(--backdrop); }
+  dialog::backdrop { background: var(--bg-backdrop); }
   form { --footer-gap: 6px; display: flex; flex-direction: column; height: 100%; min-height: 0; }
   header, footer { flex: none; padding-inline: 12px; }
-  header { padding-block: 5px; border-bottom: 1px solid var(--line); }
+  header { padding-block: 5px; border-bottom: 1px solid var(--border-grid); }
   .heading, .item-info { display: flex; justify-content: space-between; gap: 8px; }
   .heading { align-items: flex-start; }
   .item-info { align-items: baseline; margin-top: 1px; padding-inline-end: 5px; }
   h2 { min-width: 0; margin: 0; font: inherit; }
   .title-input, .title-button { box-sizing: border-box; max-width: 100%; margin: 0; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; color: inherit; background: transparent; font: inherit; font-size: 21px; font-weight: 650; letter-spacing: -.035em; line-height: 1.25; }
-  .title-input { flex: 1; min-width: 0; border-color: var(--control-border); }
+  .title-input { flex: 1; min-width: 0; border-color: var(--border-control); }
   .title-button { display: inline-flex; align-items: baseline; gap: 8px; text-align: left; }
   .title-button span { overflow-wrap: anywhere; }
   .title-button :global(svg) { flex: none; color: var(--text-muted); }
-  .title-button:hover { background: var(--surface-hover); }
-  :global(.workspace.light) .title-button:enabled:hover :global(svg) { color: var(--light-accent); }
-  .parent-link { min-width: 0; padding: 0 5px; border: 0; background: transparent; color: light-dark(#245daa, #96bdff); font: inherit; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+  .title-button:hover { background: var(--bg-hover); }
+  .title-button:enabled:hover :global(svg) { color: var(--text-action); }
+  .parent-link { min-width: 0; padding: 0 5px; border: 0; background: transparent; color: var(--text-link); font: inherit; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
   .metadata { display: flex; flex: none; max-width: calc(100% - 6rem); flex-wrap: wrap; justify-content: flex-end; gap: 2px 10px; text-align: end; font-size: 12px; color: var(--text-muted); }
-  .item-id { font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .item-id { font-weight: 650; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .form-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
   .body { flex: 1 0 auto; display: flex; flex-direction: column; gap: 7.5px; min-width: 0; margin: 0; border: 0; padding: var(--footer-gap) 12px; }
   .item-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 12px; min-width: 0; border: 0; margin: 0; padding: 0; }
@@ -577,11 +577,11 @@
   .state-row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 2fr) minmax(max-content, 3fr); gap: 12px; }
   .visibility-options { display: flex; gap: clamp(8px, 3cqi, 16px); }
   .visibility-options label { display: flex; align-items: center; gap: 5px; min-height: 36px; font-weight: 400; cursor: pointer; }
-  .visibility-options input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+  .visibility-options input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent-control); cursor: inherit; }
   .end-date-heading { display: flex; align-items: center; gap: 2px; }
   .clear-date { display: grid; place-items: center; width: 24px; height: 24px; margin-block: -4px; padding: 0; border: 0; border-radius: 4px; color: var(--text-muted); background: transparent; font-size: 17px; line-height: 1; }
-  .clear-date:enabled:hover { color: var(--text); background: var(--surface-hover); }
-  .item-fields input[type=datetime-local], .item-fields select { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; border: 1px solid var(--control-border); border-radius: 5px; padding: 6px 8px; font: inherit; font-weight: 400; color: inherit; background: var(--surface); }
+  .clear-date:enabled:hover { color: var(--text-primary); background: var(--bg-hover); }
+  .item-fields input[type=datetime-local], .item-fields select { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; border: 1px solid var(--border-control); border-radius: 5px; padding: 6px 8px; font: inherit; font-weight: 400; color: inherit; background: var(--bg-surface); }
   section { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; min-height: min(12rem, 48dvh); }
   .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 0; }
   button { cursor: pointer; }
@@ -589,20 +589,20 @@
   .page-actions { display: inline-flex; gap: 2px; align-items: center; }
   .page-count { min-width: 3ch; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
   .page-actions button { display: grid; place-items: center; width: 29px; height: 29px; border: 0; border-radius: 4px; background: transparent; color: var(--text-muted); }
-  .page-actions button:enabled:hover { background: var(--surface-hover); }
-  :global(.workspace.light) :is(.clear-date, .page-actions button):enabled:hover { color: var(--light-accent); }
+  .page-actions button:enabled:hover { background: var(--bg-hover); }
+  :is(.clear-date, .page-actions button):enabled:hover { color: var(--text-action); }
   .page-actions button:disabled { cursor: default; filter: grayscale(1); opacity: .35; }
-  .page-actions .add-page { color: var(--accent-text); }
-  .warning { padding: 8px 10px; border-left: 3px solid var(--warning-border); background: var(--warning-fill); color: var(--warning-text); }
+  .page-actions .add-page { color: var(--text-action); }
+  .warning { padding: 8px 10px; border-left: 3px solid var(--border-warning); background: var(--bg-warning); color: var(--text-warning); }
   .warning p { margin: 0; font-size: 12px; line-height: 1.45; }
-  footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding-block: var(--footer-gap); border-top: 1px solid var(--line); }
+  footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding-block: var(--footer-gap); border-top: 1px solid var(--border-grid); }
   footer[hidden] { display: none; }
   #delete-question { margin: 0 auto 0 0; font-size: 13px; }
   #delete-question.has-children { flex-basis: 100%; }
-  footer button { font-weight: 600; font-size: 13px; border: 1px solid var(--control-border); border-radius: 5px; padding: 7px 15px; background: var(--surface); color: var(--text); }
-  .delete { margin-inline-end: auto; color: var(--danger); }
-  .confirm-delete { border-color: var(--danger-fill); background: var(--danger-fill); color: var(--on-danger); }
-  .save { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  footer button { font-weight: 600; font-size: 13px; border: 1px solid var(--border-control); border-radius: 5px; padding: 7px 15px; background: var(--bg-surface); color: var(--text-primary); }
+  .delete { margin-inline-end: auto; color: var(--text-danger); }
+  .confirm-delete { border-color: var(--bg-danger); background: var(--bg-danger); color: var(--text-on-danger); }
+  .save { background: var(--bg-brand); border-color: var(--bg-brand); color: var(--text-on-brand); }
   button:disabled { cursor: wait; opacity: .7; }
   @container (max-width: 570px) {
     header, footer { padding-inline: 15px; }

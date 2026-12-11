@@ -59,16 +59,16 @@
     gap: 10px;
     padding: 8px 10px 8px 14px;
     border-radius: 6px;
-    background: var(--toast-bg);
-    color: var(--toast-text);
-    box-shadow: var(--popup-shadow);
+    background: var(--bg-toast);
+    color: var(--text-toast);
+    box-shadow: var(--shadow-popup);
     font: 13px/1.4 Inter, 'Segoe UI', system-ui, sans-serif;
     pointer-events: auto;
   }
   .toast + .toast { margin-block-start: 6px; }
   .toast span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .error { background: var(--toast-error-bg); }
-  .warning { background: var(--warning-fill); color: var(--warning-text); border: 1px solid var(--warning-border); }
+  .error { background: var(--bg-danger); color: var(--text-on-danger); }
+  .warning { background: var(--bg-warning); color: var(--text-warning); border: 1px solid var(--border-warning); }
   button { flex: none; border: 0; padding: 2px 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
   button:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
   .action { font-weight: 600; text-decoration: underline; }

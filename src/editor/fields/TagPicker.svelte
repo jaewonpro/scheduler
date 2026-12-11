@@ -102,23 +102,23 @@
   .tag-picker { position: relative; min-width: 0; }
   .tag-picker > label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
   button { font: inherit; color: inherit; cursor: pointer; }
-  .trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; background: var(--surface); border: 1px solid var(--control-border); border-radius: 5px; text-align: left; font-size: 13px; }
+  .trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: 5px; text-align: left; font-size: 13px; }
   .summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
   .chevron { flex: none; width: 6px; height: 6px; margin-right: 3px; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
   .chevron.expanded { transform: rotate(225deg); }
-  .choices { position: absolute; z-index: 2; left: 0; right: 0; top: calc(100% + 3px); max-height: min(14rem, 35dvh); overflow-y: auto; overscroll-behavior: contain; padding: 4px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); box-shadow: var(--popup-shadow); }
+  .choices { position: absolute; z-index: 2; left: 0; right: 0; top: calc(100% + 3px); max-height: min(14rem, 35dvh); overflow-y: auto; overscroll-behavior: contain; padding: 4px; border: 1px solid var(--border-control); border-radius: 6px; background: var(--bg-surface); box-shadow: var(--shadow-popup); }
   .choices fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .choices legend { padding: 4px 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
   .choice, .choice label { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .choice:hover, .choice:focus-within { border-radius: 4px; background: var(--surface-hover); }
+  .choice:hover, .choice:focus-within { border-radius: 4px; background: var(--bg-hover); }
   .choice label { flex: 1; padding: 6px; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
-  .choice input { flex: none; margin: 0; accent-color: var(--accent); }
-  .edit, .add { border: 0; border-radius: 4px; background: transparent; color: var(--accent-text); font-size: 12px; font-weight: 600; }
+  .choice input { flex: none; margin: 0; accent-color: var(--accent-control); }
+  .edit, .add { border: 0; border-radius: 4px; background: transparent; color: var(--text-action); font-size: 12px; font-weight: 600; }
   .edit { flex: none; padding: 5px 8px; }
   .add { display: block; width: 100%; padding: 8px 7px; text-align: left; }
-  fieldset + .add { margin-top: 3px; border-top: 1px solid var(--line); }
-  .edit:hover, .add:hover { background: var(--surface-hover); }
-  :global(.workspace.light) .choice:is(:hover, :focus-within) { color: var(--light-accent); }
-  :global(.workspace.light) .choice:is(:hover, :focus-within) .edit,
-  :global(.workspace.light) .add:hover { text-decoration: underline; }
+  fieldset + .add { margin-top: 3px; border-top: 1px solid var(--border-grid); }
+  .edit:hover, .add:hover { background: var(--bg-hover); }
+  .choice:is(:hover, :focus-within) { color: var(--text-action); }
+  .choice:is(:hover, :focus-within) .edit,
+  .add:hover { text-decoration: underline; }
 </style>

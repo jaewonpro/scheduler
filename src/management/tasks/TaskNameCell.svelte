@@ -33,7 +33,7 @@
   .task-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
   button { border: 0; padding: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; }
   .disclosure { display: flex; align-items: center; gap: 5px; min-width: 0; height: 20px; padding-inline: 3px; font-weight: 600; }
-  .disclosure:hover { color: light-dark(var(--accent), var(--wx-color-font)); }
+  .disclosure:hover { color: var(--text-action); }
   .empty-group { padding-inline-start: 22px; color: var(--text-muted); font-weight: 600; }
   .disclosure span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .name { display: inline-flex; min-width: 0; text-align: start; }

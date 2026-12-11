@@ -1,70 +1,22 @@
+@import './theme.css';
+
 :root {
   font-family: Inter, "Segoe UI", system-ui, sans-serif;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--canvas);
+  color: var(--text-primary);
+  background: var(--bg-canvas);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
-  --light-surface: #fff;
-  --light-border: #d6d6e1;
-  --light-text: #292a37;
-  --light-muted: #575767;
-  --light-accent: #5b47aa;
-  --light-selection: #2563eb;
-  --dark-canvas: #1d1e28;
-  --dark-surface: #252629;
-  --dark-fill: #39304e;
-  --dark-border: #757585;
-  --dark-text: #e8e9ef;
-  --dark-muted: #b9b9ca;
-  --dark-accent: #c5acff;
-  --dark-selection: #83b6ff;
-  --canvas: light-dark(var(--light-surface), var(--dark-canvas));
-  --surface: light-dark(var(--light-surface), var(--dark-surface));
-  --surface-muted: light-dark(var(--light-surface), var(--dark-surface));
-  --surface-hover: light-dark(var(--light-surface), var(--dark-fill));
-  --card-surface: light-dark(#e4e6e8, #3d3f43);
-  --card-surface-hover: light-dark(#d3d6da, #484a4d);
-  --card-text: light-dark(var(--text), #eeeef5);
-  --card-action-hover: light-dark(#f2eff9, #373443);
-  --text: light-dark(var(--light-text), var(--dark-text));
-  --text-muted: light-dark(var(--light-muted), var(--dark-muted));
-  --line: light-dark(var(--light-border), var(--dark-fill));
-  --control-border: light-dark(var(--light-border), var(--dark-border));
-  --accent: light-dark(var(--light-accent), var(--dark-accent));
-  --accent-text: light-dark(var(--light-accent), var(--dark-accent));
-  --accent-soft: light-dark(var(--light-surface), var(--dark-fill));
-  --on-accent: light-dark(var(--light-surface), #241a39);
-  --focus-ring: light-dark(var(--light-accent), var(--dark-accent));
-  --link: light-dark(var(--light-selection), var(--dark-selection));
-  --selection: light-dark(var(--light-selection), var(--dark-selection));
-  --selection-fill: light-dark(color-mix(in srgb, var(--light-selection) 12%, transparent), color-mix(in srgb, var(--dark-selection) 21%, transparent));
-  --danger: light-dark(#a22c3d, #ffacb9);
-  --danger-fill: light-dark(#a22c3d, #9c344b);
-  --on-danger: #fff;
-  --warning-text: light-dark(#704c13, #ffda91);
-  --warning-fill: light-dark(#fff7e9, #3d3221);
-  --warning-border: light-dark(#bb8533, #dba858);
-  --toast-bg: light-dark(var(--light-text), var(--dark-fill));
-  --toast-text: light-dark(var(--light-surface), var(--dark-text));
-  --toast-error-bg: light-dark(#812d3a, #8e3548);
-  --backdrop: light-dark(#18182566, #090a10aa);
-  --popup-shadow: 0 4px 16px light-dark(#29203b1a, #0007);
-  --dialog-shadow: 0 16px 65px light-dark(#1b153e38, #0009);
-  --card-shadow: 0 1px 3px light-dark(rgb(15 23 42 / 19%), #0007);
   --bar-height: 62px;
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
 
 body { margin: 0; }
 a { color: inherit; }
 button, input, select { font: inherit; }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--outline-focus);
   outline-offset: 2px;
 }
-.skip-link { position: fixed; z-index: 10; top: -100px; left: 12px; background: var(--surface); padding: 10px; }
+.skip-link { position: fixed; z-index: 10; top: -100px; left: 12px; background: var(--bg-surface); padding: 10px; }
 .skip-link:focus { top: 8px; }
 .topbar {
   height: var(--bar-height);
@@ -76,9 +28,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   display: flex;
   align-items: center;
   gap: 20px;
-  background: var(--accent);
-  color: var(--on-accent);
-  --focus-ring: currentColor;
+  background: var(--bg-brand);
+  color: var(--text-on-brand);
+  --outline-focus: currentColor;
 }
 .brand {
   display: inline-flex;
@@ -117,25 +69,16 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 .connection-check:disabled { cursor: progress; opacity: .65; }
 .sidebar-toggle:hover, .connection-check:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
-.package-version { font: 12px/1.5 "Cascadia Mono", Consolas, monospace; color: #c1c3d1; }
-.package-version b { color: #e0d9ff; font-weight: 500; margin-left: 3px; }
 .theme-picker { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
 .theme-picker select {
   padding: 4px 6px;
-  border: 1px solid var(--dark-border);
+  border: 1px solid var(--border-control);
   border-radius: 5px;
-  background: var(--light-text);
-  color: inherit;
-  color-scheme: dark;
+  background: var(--bg-surface);
+  color: var(--text-primary);
   font: inherit;
 }
-.theme-picker select.dark {
-  background: var(--dark-fill);
-  color: var(--dark-text);
-  --focus-ring: var(--on-accent);
-}
-.workspace { --active-label-decoration: none; display: grid; grid-template-columns: 242px minmax(0, 1fr); }
-.workspace.light { --active-label-decoration: underline; }
+.workspace { display: grid; grid-template-columns: 242px minmax(0, 1fr); }
 .workspace-content { display: flex; min-width: 0; min-height: 0; height: calc(100dvh - var(--bar-height)); }
 .calendar-pages:not([hidden]) { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; }
 .workspace.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
@@ -146,8 +89,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   height: calc(100dvh - var(--bar-height));
   box-sizing: border-box;
   padding: 27px 18px;
-  border-right: 1px solid var(--line);
-  background: light-dark(var(--light-surface), var(--dark-canvas));
+  border-right: 1px solid var(--border-grid);
+  background: var(--bg-canvas);
 }
 .app-sidebar nav { display: grid; gap: 3px; }
 .app-sidebar a {
@@ -161,9 +104,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   font-weight: 600;
   text-decoration: none;
 }
-.app-sidebar a:hover { background: var(--surface-hover); }
-.workspace.light .app-sidebar a:hover { color: var(--accent-text); }
-.app-sidebar a[aria-current="page"] { color: var(--accent-text); background: var(--accent-soft); text-decoration-line: var(--active-label-decoration); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.app-sidebar a:hover { color: var(--text-action); background: var(--bg-hover); }
+.app-sidebar a[aria-current="page"] { color: var(--text-action); background: var(--bg-active); box-shadow: inset 3px 0 var(--border-active); }
 .workspace-content > main {
   flex: 1;
   height: 100%;
@@ -183,22 +125,23 @@ main {
 main:focus { outline: 0; }
 h1 { margin: 0; font-size: clamp(26px, 2.2vw, 36px); line-height: 1.2; font-weight: 650; letter-spacing: -.045em; margin-bottom: 6px; }
 .description { margin: 8px 0 24px; max-width: 85ch; color: var(--text-muted); font-size: 14px; line-height: 1.55; }
-.calendar-panel { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 18px; }
+.calendar-panel { border: 1px solid var(--border-grid); border-radius: 10px; background: var(--bg-surface); padding: 18px; }
 .calendar-panel .ec {
-  color: var(--text);
+  color-scheme: inherit;
+  color: var(--text-primary);
   font-size: 14px;
-  --ec-bg-color: var(--surface);
-  --ec-border-color: light-dark(var(--line), var(--dark-border));
-  --ec-button-border-color: var(--control-border);
+  --ec-bg-color: var(--bg-surface);
+  --ec-border-color: var(--border-grid);
+  --ec-button-border-color: var(--border-control);
   --ec-button-text-color: var(--text-muted);
-  --ec-button-active-bg-color: var(--accent-soft);
-  --ec-button-active-border-color: light-dark(color-mix(in srgb, var(--light-accent) 40%, var(--light-surface)), #8e7bac);
-  --ec-button-active-text-color: var(--accent-text);
-  --ec-today-bg-color: light-dark(var(--light-surface), var(--dark-fill));
-  --ec-highlight-color: light-dark(#edf8fb, #253e47);
-  --ec-now-indicator-color: light-dark(#cc4049, #ff8991);
-  --ec-event-bg-color: var(--accent);
-  --ec-event-text-color: var(--on-accent);
+  --ec-button-active-bg-color: var(--bg-active);
+  --ec-button-active-border-color: var(--border-active);
+  --ec-button-active-text-color: var(--text-action);
+  --ec-today-bg-color: var(--bg-today);
+  --ec-highlight-color: var(--bg-active);
+  --ec-now-indicator-color: var(--border-now);
+  --ec-event-bg-color: var(--bg-brand);
+  --ec-event-text-color: var(--text-on-brand);
 }
 .calendar-panel .ec-toolbar { gap: 8px 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .calendar-panel .ec-toolbar > div:empty { display: none; }
@@ -212,9 +155,10 @@ h1 { margin: 0; font-size: clamp(26px, 2.2vw, 36px); line-height: 1.2; font-weig
   line-height: 1.5;
 }
 .calendar-panel .ec-button { padding: 5px 9px; }
+.calendar-panel .ec-button:not(:disabled, .ec-active):hover { background: var(--bg-hover); }
 .calendar-panel .ec-button:disabled { color: var(--text-muted); }
 .calendar-panel .ec-day.ec-other-month time { color: var(--text-muted); opacity: 1; }
-.calendar-panel .ec-popup { color: var(--text); box-shadow: var(--popup-shadow); }
+.calendar-panel .ec-popup { color: var(--text-primary); box-shadow: var(--shadow-popup); }
 .calendar-panel .ec-col-head, .calendar-panel .ec-sidebar { font-size: 12px; }
 
 @media (max-width: 940px) {
@@ -231,13 +175,12 @@ h1 { margin: 0; font-size: clamp(26px, 2.2vw, 36px); line-height: 1.2; font-weig
     height: auto;
     padding: 6px 14px;
     border: 0;
-    border-block-end: 1px solid var(--line);
+    border-block-end: 1px solid var(--border-grid);
   }
   :root { --bar-height: 54px; }
   .topbar { gap: 8px; padding: 0 12px; }
   .brand { font-size: 18px; }
   .brand-mark { width: 30px; height: 30px; }
-  .package-version { display: none; }
   main { flex: 1; min-height: 0; height: auto; padding: 18px 14px 24px; }
   h1 { font-size: 26px; }
   .description { font-size: 13px; margin-bottom: 16px; }

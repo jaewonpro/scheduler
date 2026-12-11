@@ -1,0 +1,54 @@
+/* Both themes use the same roles. Components should only reference these names.
+   The neutral shades mix Tailwind Zinc with a little Purple in sRGB. */
+:root {
+  color-scheme: light dark;
+
+  /* 60% — purple-tinted neutrals */
+  --bg-canvas: light-dark(#f3f1f6, #1b1621);
+  --bg-surface: light-dark(#fdfcff, #28252e);
+  --bg-card: light-dark(#e5e0ed, #3f3949);
+  --text-primary: light-dark(#2a2233, #f2f0f6);
+  --text-muted: light-dark(#4f495d, #d4d1db);
+  --border-grid: light-dark(#d5cfde, #5c5967);
+  --border-control: light-dark(#6b6478, #a8a2b6);
+
+  /* 30% — violet navigation and controls */
+  --bg-brand: light-dark(#5b47aa, #c5acff);
+  --text-on-brand: light-dark(#fdfcff, #2a2233);
+  --bg-hover: light-dark(#f5f3ff, #352f43);
+  --bg-active: light-dark(#ede9fe, #413858);
+  --text-action: var(--bg-brand);
+  --border-active: light-dark(#815fc4, #a48de1);
+  --text-link: var(--text-action);
+  --outline-focus: var(--text-action);
+  --accent-control: var(--text-action);
+  --ring-selected: light-dark(#6941ba, #b9a0ff);
+  --bg-selection: light-dark(color-mix(in srgb, var(--ring-selected) 12%, transparent),
+    color-mix(in srgb, var(--ring-selected) 18%, transparent));
+
+  /* 10% — sky marks the current date */
+  --bg-today: light-dark(#dff2fe, #214054);
+  --text-today: light-dark(#00598a, #74d4ff);
+
+  /* Keep the live time marker distinct from the tinted day underneath. */
+  --border-now: light-dark(#e7000b, #ff4555);
+
+  /* Feedback. Destructive actions and errors keep their own signal. */
+  --bg-warning: var(--bg-active);
+  --text-warning: var(--text-primary);
+  --border-warning: var(--border-active);
+  --text-danger: light-dark(#a22c3d, #ffacb9);
+  --bg-danger: light-dark(#a22c3d, #9c344b);
+  --text-on-danger: #fff;
+  --bg-toast: light-dark(#2a2233, #3f3949);
+  --text-toast: light-dark(#fdfcff, #f2f0f6);
+
+  /* Keep the hue stable as shadow opacity and spread increase. */
+  --bg-backdrop: light-dark(rgb(31 20 42 / 40%), rgb(10 0 16 / 66%));
+  --shadow-card: 0 1px 3px light-dark(rgb(31 20 42 / 19%), rgb(10 0 16 / 44%));
+  --shadow-popup: 0 4px 16px light-dark(rgb(31 20 42 / 12%), rgb(10 0 16 / 44%));
+  --shadow-dialog: 0 16px 65px light-dark(rgb(31 20 42 / 22%), rgb(10 0 16 / 60%));
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

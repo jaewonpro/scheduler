@@ -15,8 +15,8 @@
     box-sizing: border-box;
     width: 1rem;
     height: 1rem;
-    border: 2px solid var(--control-border);
-    border-top-color: var(--accent-text);
+    border: 2px solid var(--border-control);
+    border-top-color: var(--text-action);
     border-radius: 50%;
     animation: spin .8s linear infinite;
   }

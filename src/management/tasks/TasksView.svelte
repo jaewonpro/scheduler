@@ -146,30 +146,30 @@
   .buttons button + button { margin-inline-start: -1px; }
   .buttons button:first-child { border-radius: 4px 0 0 4px; }
   .buttons button:last-child { border-radius: 0 4px 4px 0; }
-  .buttons button[aria-pressed="true"] { position: relative; border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); text-decoration-line: var(--active-label-decoration); text-underline-offset: .2em; }
+  .buttons button[aria-pressed="true"] { position: relative; border-color: var(--border-active); color: var(--text-action); background: var(--bg-active); font-weight: 650; }
   .buttons button:focus-visible { z-index: 1; }
   .task-grid { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
   .task-grid :global(.wx-theme) {
-    --wx-background: var(--surface);
-    --wx-table-header-background: var(--surface);
-    --wx-border-color: var(--line);
+    --wx-background: var(--bg-surface);
+    --wx-background-hover: var(--bg-hover);
+    --wx-table-header-background: var(--bg-canvas);
+    --wx-border-color: var(--border-grid);
+    --wx-color-font: var(--text-primary);
+    --wx-color-font-alt: var(--text-muted);
+    --wx-color-primary: var(--ring-selected);
+    --wx-table-border: 1px solid var(--border-grid);
   }
-  .task-grid :global(.wx-willow-theme) {
-    --wx-color-font: var(--text);
-    --wx-color-primary: var(--selection);
-    --wx-table-border: 1px solid var(--line);
-  }
-  .task-grid :global(.wx-willow-theme .wx-order) { background-color: var(--selection); }
-  .task-grid :global(.wx-willow-theme .wx-h-row .wx-cell:has(.wx-sort):hover) { color: var(--accent); }
+  .task-grid :global(.wx-theme .wx-order) { background-color: var(--text-action); color: var(--bg-surface); }
+  .task-grid :global(.wx-theme .wx-h-row .wx-cell:has(.wx-sort):hover) { color: var(--text-action); }
   .task-grid :global(.wx-row.task-item-row) {
     cursor: pointer;
-    color: var(--card-text);
-    background: color-mix(in srgb, var(--task-accent, #64748b) 6%, var(--card-surface));
+    color: var(--text-primary);
+    background: color-mix(in srgb, var(--task-accent, #64748b) 6%, var(--bg-card));
   }
   .task-grid :global(.wx-row.task-item-row:hover) {
-    background: var(--card-surface-hover);
+    background: var(--bg-active);
   }
-  .task-grid :global(.task-item-row.wx-selected) { outline: 2px solid var(--selection); outline-offset: -2px; }
+  .task-grid :global(.task-item-row.wx-selected) { outline: 2px solid var(--ring-selected); outline-offset: -2px; }
   .task-grid :global(.task-item-row)::after {
     content: '';
     position: absolute;

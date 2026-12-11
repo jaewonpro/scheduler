@@ -19,7 +19,7 @@
 {/if}
 
 <style>
-  .notice { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 6px 12px; background: var(--warning-fill); color: var(--warning-text); font-size: 13px; }
-  button { padding: 4px 8px; border: 1px solid var(--control-border); border-radius: 5px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+  .notice { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 6px 12px; background: var(--bg-warning); color: var(--text-warning); font-size: 13px; }
+  button { padding: 4px 8px; border: 1px solid var(--border-control); border-radius: 5px; background: var(--bg-surface); color: var(--text-primary); font: inherit; cursor: pointer; }
   button:disabled { opacity: .7; cursor: default; }
 </style>

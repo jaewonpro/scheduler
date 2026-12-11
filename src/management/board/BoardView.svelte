@@ -109,23 +109,24 @@
 <style>
   .board-view { flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
   .board-view :global(.wx-theme) {
-    --wx-background: var(--surface);
-    --wx-background-hover: var(--surface-hover);
-    --wx-kanban-bg: var(--surface);
-    --wx-kanban-column-bg: var(--surface);
-    --wx-kanban-border-color: var(--line);
-    --wx-color-font: var(--text);
+    --wx-background: var(--bg-surface);
+    --wx-background-hover: var(--bg-hover);
+    --wx-kanban-bg: var(--bg-canvas);
+    --wx-kanban-column-bg: var(--bg-surface);
+    --wx-kanban-border-color: var(--border-grid);
+    --wx-color-font: var(--text-primary);
     --wx-color-font-alt: var(--text-muted);
-    --wx-kanban-drop-placeholder-bg: light-dark(color-mix(in srgb, var(--selection) 8%, transparent), color-mix(in srgb, var(--selection) 16%, transparent));
+    --wx-color-primary: var(--ring-selected);
+    --wx-kanban-drop-placeholder-bg: var(--bg-selection);
   }
-  .board-view :global(.wx-willow-theme .wx-column-header button:hover),
-  .board-view :global(.wx-willow-theme .wx-expand:hover) { color: var(--accent); }
-  .board-view :global(.wx-card) { padding: 0; border: 0; border-radius: 0; box-shadow: var(--card-shadow); touch-action: auto; }
-  .board-view :global(.wx-card.item-selected) { outline: 2px solid var(--selection); outline-offset: -2px; }
+  .board-view :global(.wx-theme .wx-column-header button:hover),
+  .board-view :global(.wx-theme .wx-expand:hover) { color: var(--text-action); }
+  .board-view :global(.wx-card) { padding: 0; border: 0; border-radius: 0; box-shadow: var(--shadow-card); touch-action: auto; }
+  .board-view :global(.wx-card.item-selected) { outline: 2px solid var(--ring-selected); outline-offset: -2px; }
   /* Keep the stock board controls visible without loading SVAR's CDN icon font. */
   .board-view :global(.wx-column .wx-icon) { margin: 0; font: 19px/1 system-ui, sans-serif; }
   .board-view :global(.wxi-plus)::before { content: '+'; }
   .board-view :global(.wxi-angle-left)::before { content: '‹'; }
   .board-view :global(.wxi-angle-right)::before { content: '›'; }
-  .board-view :global(.wx-column button:focus-visible) { outline: 2px solid var(--focus-ring); }
+  .board-view :global(.wx-column button:focus-visible) { outline: 2px solid var(--outline-focus); }
 </style>

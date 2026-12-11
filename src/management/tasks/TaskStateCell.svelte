@@ -6,7 +6,7 @@
 
   let { row } = $props()
   const { previews, saving, cycle } = getContext('task-state')
-  const colors = { todo: '#cbd5e1', wip: '#f4cd87', done: '#92d4af', dead: '#e8aaa9' }
+  const colors = { todo: '#92d4af', wip: '#f6dc78', done: '#95c5f6', dead: '#f39a9a' }
   let pending = $derived(previews.get(row.itemId))
   let state = $derived(pending?.state ?? row.state)
   let label = $derived(pending ? pending.stateName || itemStates[state].label : row.stateLabel)

@@ -215,7 +215,7 @@
   </button>
   <label class="theme-picker">
     Theme
-    <select class:dark value={theme} onchange={changeTheme}>
+    <select value={theme} onchange={changeTheme}>
       <option value="system">System</option>
       <option value="light">Light</option>
       <option value="dark">Dark</option>
@@ -229,7 +229,7 @@
   </button>
 </header>
 
-<div class="workspace" class:light={!dark} class:sidebar-collapsed={!sidebarOpen} class:ec-dark={theme === 'dark'} class:ec-auto-dark={theme === 'system'}>
+<div class="workspace" class:sidebar-collapsed={!sidebarOpen} class:ec-dark={theme === 'dark'} class:ec-auto-dark={theme === 'system'}>
   <aside class="app-sidebar" id="app-sidebar" hidden={!sidebarOpen}>
     <nav aria-label="Main navigation">
       {#each pages as link (link.id)}

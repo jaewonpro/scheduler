@@ -7,6 +7,6 @@
 <style>
   button { flex: none; width: 2rem; height: 2rem; padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 1.6rem; line-height: 1; cursor: pointer; }
   button:disabled { opacity: .6; cursor: default; }
-  button:enabled:hover { background: var(--surface-hover); }
-  :global(.workspace.light) button:enabled:hover { color: var(--light-accent); }
+  button:enabled:hover { background: var(--bg-hover); }
+  button:enabled:hover { color: var(--text-action); }
 </style>

@@ -86,14 +86,14 @@
     justify-content: center;
     gap: 5px;
     padding: 4px 8px;
-    border: 1px solid var(--control-border);
+    border: 1px solid var(--border-control);
     border-radius: 4px;
-    background: var(--surface);
-    color: var(--text);
+    background: var(--bg-surface);
+    color: var(--text-primary);
     cursor: pointer;
   }
-  button:hover, button[aria-expanded="true"] { background: var(--surface-hover); }
-  button.filtered { color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent); }
+  button:hover, button[aria-expanded="true"] { background: var(--bg-hover); }
+  button.filtered { color: var(--text-action); background: var(--bg-active); border-color: var(--border-active); }
   .count { font-variant-numeric: tabular-nums; }
   .options {
     position: absolute;
@@ -108,17 +108,17 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 4px;
-    border: 1px solid var(--control-border);
+    border: 1px solid var(--border-control);
     border-radius: 6px;
-    color: var(--text);
-    background: var(--surface);
-    box-shadow: var(--popup-shadow);
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-popup);
   }
   label { display: flex; align-items: center; gap: 6px; padding: 6px; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; }
-  label:hover, label:focus-within { background: var(--surface-hover); }
-  :global(.workspace.light) :is(button:hover, button[aria-expanded="true"], label:hover, label:focus-within) { color: var(--light-accent); }
-  .select-all { margin-bottom: 2px; border-block-end: 1px solid var(--line); font-weight: 600; }
-  input { flex: none; margin: 0; accent-color: var(--accent); }
-  .swatch { flex: none; width: 9px; height: 9px; border-radius: 2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent); }
+  label:hover, label:focus-within { background: var(--bg-hover); }
+  :is(button:hover, button[aria-expanded="true"], label:hover, label:focus-within) { color: var(--text-action); }
+  .select-all { margin-bottom: 2px; border-block-end: 1px solid var(--border-grid); font-weight: 600; }
+  input { flex: none; margin: 0; accent-color: var(--accent-control); }
+  .swatch { flex: none; width: 9px; height: 9px; border-radius: 2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 20%, transparent); }
   @media (max-width: 480px) { .filter { position: static; } }
 </style>

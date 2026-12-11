@@ -511,32 +511,34 @@
 </dialog>
 
 <style>
-  .delete-prompt { box-sizing: border-box; width: min(24rem, calc(100% - 2rem)); padding: 16px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--surface); box-shadow: var(--dialog-shadow); }
-  .delete-prompt::backdrop { background: var(--backdrop); }
+  .delete-prompt { box-sizing: border-box; width: min(24rem, calc(100% - 2rem)); padding: 16px; border: 1px solid var(--border-grid); border-radius: 8px; color: var(--text-primary); background: var(--bg-surface); box-shadow: var(--shadow-dialog); }
+  .delete-prompt::backdrop { background: var(--bg-backdrop); }
   .delete-prompt h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
   .delete-prompt p { margin: 8px 0 16px; font-size: 14px; }
   .delete-prompt footer { display: flex; justify-content: flex-end; gap: 8px; }
-  .delete-prompt button { padding: 6px 12px; border: 1px solid var(--control-border); border-radius: 5px; color: var(--text); background: var(--surface); cursor: pointer; }
-  .delete-prompt .delete { border-color: var(--danger-fill); color: var(--on-danger); background: var(--danger-fill); }
+  .delete-prompt button { padding: 6px 12px; border: 1px solid var(--border-control); border-radius: 5px; color: var(--text-primary); background: var(--bg-surface); cursor: pointer; }
+  .delete-prompt .delete { border-color: var(--bg-danger); color: var(--text-on-danger); background: var(--bg-danger); }
   .hero-calendar { display: flex; flex-direction: column; flex: 1; min-height: 0; container: calendar-panel / inline-size; }
   .hero-calendar > :global(.ec) { flex: 1; min-height: 0; }
   .hero-calendar :global(.ec-main) { flex-grow: 1; }
   .hero-calendar :global(.ec-list .ec-main) { align-content: start; grid-template-columns: minmax(0, 1fr); }
 
   .hero-calendar:focus { outline: none; }
-  .hero-calendar :global(.ec-event:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  .hero-calendar :global(.ec-event:focus-visible) { outline: 2px solid var(--outline-focus); outline-offset: -2px; }
   .hero-calendar :global(.ec-event:has(.item-cut)) { opacity: .65; }
   .hero-calendar :global(.ec-day-grid .month-focused-date) {
-    outline: 2px solid var(--selection);
+    outline: 2px solid var(--ring-selected);
     outline-offset: -2px;
-    background-color: color-mix(in srgb, var(--selection) 12%, var(--surface));
+  }
+  .hero-calendar :global(.ec-day-grid .month-focused-date:not(.ec-today)) {
+    background-color: var(--bg-selection);
   }
   .hero-calendar :global(.focused-slot) { outline: none; }
   .hero-calendar :global(.focused-slot)::after {
     content: '';
     box-sizing: border-box;
-    border: 2px solid var(--selection);
-    background: var(--selection-fill);
+    border: 2px solid var(--ring-selected);
+    background: var(--bg-selection);
     pointer-events: none;
   }
   .hero-calendar :global(.ec-time-grid .focused-slot)::after {
@@ -556,19 +558,19 @@
     inline-size: var(--ec-slot-width);
   }
   .hero-calendar :global(.ec-event:has(.item-selected)) {
-    border: 2px solid var(--selection);
+    border: 2px solid var(--ring-selected);
     padding: 0;
   }
   .hero-calendar :global(:is(.ec-month-view, .ec-timeline) .ec-event:has(.item-selected)) {
-    box-shadow: inset 0 0 0 1px var(--surface), var(--card-shadow);
+    box-shadow: inset 0 0 0 1px var(--bg-surface), var(--shadow-card);
   }
   .selection-box {
     position: fixed;
     z-index: 3;
     box-sizing: border-box;
     pointer-events: none;
-    border: 1px solid var(--selection);
-    background: var(--selection-fill);
+    border: 1px solid var(--ring-selected);
+    background: var(--bg-selection);
   }
 
   .hero-calendar :global(.ec-toolbar > .ec-start) { flex: 1 1 auto; min-width: 0; align-items: center; column-gap: inherit; }
@@ -579,16 +581,15 @@
     content: '';
     align-self: center;
     block-size: 22px;
-    border-inline-start: 1px solid var(--control-border);
+    border-inline-start: 1px solid var(--border-control);
   }
   @container calendar-panel (max-width: 740px) {
     .hero-calendar :global(.ec-toolbar) { column-gap: 6px; }
   }
 
-  :global(.workspace.light) .hero-calendar :global(.ec-toolbar .ec-button.ec-active),
-  :global(.workspace.light) .hero-calendar :global(.ec-col-head.ec-today > time),
-  :global(.workspace.light) .hero-calendar :global(.ec-day.ec-today > .ec-day-head > time) {
-    color: var(--accent);
+  .hero-calendar :global(.ec-col-head.ec-today > time),
+  .hero-calendar :global(.ec-day.ec-today > .ec-day-head > time) {
+    color: var(--text-today);
     text-decoration: underline 2px;
     text-underline-offset: .15em;
   }
@@ -603,7 +604,7 @@
   }
 
   .hero-calendar :global(.ec-event.item-card-event) {
-    box-shadow: var(--card-shadow);
+    box-shadow: var(--shadow-card);
     padding: 0;
     background-color: transparent;
   }
@@ -646,8 +647,8 @@
     padding: 3px 6px;
     overflow: clip;
     border-inline-start: 4px solid var(--card-accent);
-    background: color-mix(in srgb, var(--card-accent) 6%, var(--card-surface));
-    color: var(--card-text);
+    background: color-mix(in srgb, var(--card-accent) 6%, var(--bg-card));
+    color: var(--text-primary);
   }
   .item-card.side-state { gap: 5px; }
   .item-content { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; min-height: 0; }
@@ -689,17 +690,17 @@
     padding: 2px 5px;
     border: 0;
     border-radius: 3px;
-    color: var(--card-text);
+    color: var(--text-primary);
     background: transparent;
     font: inherit;
     font-size: 12px;
     line-height: 1.3;
     cursor: pointer;
   }
-  .state-action:enabled:hover, .state-action:focus-visible { background: var(--card-action-hover); }
+  .state-action:enabled:hover, .state-action:focus-visible { background: var(--bg-hover); }
   .state-action:disabled { cursor: default; }
   .state-action[aria-busy="true"] { cursor: wait; }
-  .state-action:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  .state-action:focus-visible { outline: 2px solid var(--outline-focus); outline-offset: -2px; }
   .state-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item-tags {
     display: flex;
@@ -751,7 +752,7 @@
   }
 
   .week-number {
-    color: var(--accent-text);
+    color: var(--text-action);
     font-size: 0.85em;
     font-weight: 600;
   }

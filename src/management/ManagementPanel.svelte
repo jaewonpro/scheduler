@@ -29,7 +29,7 @@
     min-height: 0;
     padding: 0;
     overflow: hidden;
-    box-shadow: var(--popup-shadow);
+    box-shadow: var(--shadow-popup);
   }
   .toolbar {
     display: flex;
@@ -37,7 +37,7 @@
     align-items: center;
     gap: 8px 18px;
     padding: 12px var(--inset);
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border-grid);
   }
   h1 { margin: 0; font-size: 18px; font-weight: 630; letter-spacing: -.04em; }
   .toolbar :global(button) {
@@ -45,19 +45,19 @@
     align-items: center;
     min-height: 30px;
     padding: 5px 9px;
-    border: 1px solid var(--control-border);
+    border: 1px solid var(--border-control);
     border-radius: 4px;
-    background: var(--surface);
+    background: var(--bg-surface);
     color: var(--text-muted);
     font-size: 12px;
     font-weight: 550;
     line-height: 1.3;
     cursor: pointer;
   }
-  .toolbar :global(button:enabled:hover) { background: var(--surface-hover); }
-  .toolbar :global(button:not([aria-pressed="true"]):enabled:hover) { color: light-dark(var(--accent), var(--text-muted)); }
+  .toolbar :global(button:enabled:hover) { background: var(--bg-hover); }
+  .toolbar :global(button:not([aria-pressed="true"]):enabled:hover) { color: var(--text-action); }
   .new-task { margin-inline-start: auto; gap: 4px; }
   .new-task:disabled { cursor: not-allowed; opacity: .6; }
-  .frame { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: var(--inset); border: 1px solid var(--line); }
-  footer { padding: 6px 9px; background: var(--surface-muted); color: var(--text-muted); border-top: 1px solid var(--line); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .frame { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: var(--inset); border: 1px solid var(--border-grid); }
+  footer { padding: 6px 9px; background: var(--bg-canvas); color: var(--text-muted); border-top: 1px solid var(--border-grid); font-size: 12px; font-variant-numeric: tabular-nums; }
 </style>

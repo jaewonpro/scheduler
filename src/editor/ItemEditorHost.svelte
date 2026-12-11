@@ -445,8 +445,8 @@
     min-height: 0;
     min-width: 0;
     box-sizing: border-box;
-    border-inline-start: 1px solid var(--line);
-    background: var(--surface);
+    border-inline-start: 1px solid var(--border-grid);
+    background: var(--bg-surface);
   }
   .opening { padding: 12px; color: var(--text-muted); font-size: 13px; }
   :not(.editor-dock) > .opening { position: fixed; z-index: 5; inset-inline-end: 16px; bottom: 16px; }

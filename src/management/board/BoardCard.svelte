@@ -18,7 +18,8 @@
 <script>
   import { getContext } from 'svelte'
   import TagBadge from '../../ui/TagBadge.svelte'
-  import ItemId from '../../ui/ItemId.svelte'
+  import ItemName from '../../ui/ItemName.svelte'
+  import { connection } from '../../items/connection.js'
   import { itemPresentation, itemStates } from '../../items/item-model.js'
 
   let { card } = $props()
@@ -35,7 +36,9 @@
 
 <div class="card" style:--card-accent={presentation.accent}>
   <div class="summary">
-    <strong class:halted={presentation.state === 'dead'}>{card.label} <ItemId id={card.item.id} /></strong>
+    <strong class:halted={presentation.state === 'dead'} title={card.label}>
+      <ItemName name={card.label} id={card.item.id} />
+    </strong>
     {#if schedule}<span class="schedule">{schedule}</span>{/if}
     {#if presentation.tags.length}
       <div class="tags" role="group" aria-label={'Tags: ' + presentation.tags.map(tag => tag.name).join(', ')}>
@@ -46,7 +49,8 @@
       </div>
     {/if}
   </div>
-  <button type="button" class="state-action" data-state-for={card.id} disabled={board.moving.has(card.id)}
+  <button type="button" class="state-action" data-state-for={card.id} disabled={$connection.offline || board.moving.has(card.id)}
+    aria-busy={board.moving.has(card.id)}
     title={presentation.stateDescription}
     aria-label={'Cycle state for ' + card.label + ' · ' + presentation.stateDescription}
     onpointerdowncapture={event => event.stopPropagation()}
@@ -68,8 +72,8 @@
     color: var(--card-text);
     font-family: inherit;
   }
-  .summary { display: grid; flex: 1; min-width: 0; gap: 3px; }
-  strong { font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .summary { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; gap: 3px; }
+  strong { font-size: 13px; font-weight: 600; line-height: 1.3; }
   .halted { text-decoration: line-through; }
   .schedule { color: var(--text-muted); font-size: 11px; line-height: 1.3; }
   .tags { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; color: var(--text-muted); font-size: 10px; line-height: 1; }
@@ -89,6 +93,7 @@
     cursor: pointer;
   }
   .state-action:enabled:hover, .state-action:focus-visible { background: var(--card-action-hover); }
-  .state-action:disabled { cursor: wait; }
+  .state-action:disabled { cursor: not-allowed; }
+  .state-action[aria-busy="true"] { cursor: wait; }
   .state-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 </style>

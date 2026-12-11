@@ -1,19 +1,17 @@
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
+import { before, test } from 'node:test'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
-import { createServer } from 'vite'
+import { createTestViteServer } from '../test-support/vite-server.mjs'
 
-let vite, createCalendarCommands
-before(async () => {
-  vite = await createServer({
-    configFile: false, plugins: [svelte()], logLevel: 'silent',
+let createCalendarCommands
+before(async t => {
+  const vite = await createTestViteServer(t, {
+    configFile: false, plugins: [svelte()],
     server: { middlewareMode: true, hmr: false, watch: null },
-    optimizeDeps: { noDiscovery: true, include: [] },
   })
   const commands = await vite.ssrLoadModule('/src/calendar/commands.svelte.js')
   createCalendarCommands = commands.createCalendarCommands
 })
-after(() => vite?.close())
 
 const deleteKey = { key: 'Delete', preventDefault() {} }
 

@@ -8,7 +8,9 @@
   import TagPicker from './fields/TagPicker.svelte'
   import AutosaveIndicator from './saving/AutosaveIndicator.svelte'
   import DeletedDraft from './saving/DeletedDraft.svelte'
+  import DraftConnection from './saving/DraftConnection.svelte'
   import { createAutosave } from './saving/autosave.js'
+  import { connection } from '../items/connection.js'
   import { preserveEditorFocus } from './editor-focus.js'
   import { itemDateWarnings, itemStates } from '../items/item-model.js'
   import { showToast } from '../ui/toasts.js'
@@ -46,13 +48,18 @@
   let parent = $derived(items.find(candidate => candidate.id === draft.parentId))
   let saving = $state(false)
   let pending = $state(false)
+  let interrupted = $state(false)
   let creating
   let recoveryRequested = false
   let composing = false
-  const autosave = $derived(missing ? null : createAutosave({ save: () => !missing && save(), onPending: value => { pending = value } }))
+  const autosave = $derived(missing ? null : createAutosave({
+    save: () => !missing && !$connection.offline && save(),
+    onPending: value => { pending = value },
+    onInterrupted: value => { interrupted = value },
+  }))
   let confirmingDelete = $state(false)
   let childConfirmation = $state.raw(null)
-  let fieldsDisabled = $derived(saving || confirmingDelete)
+  let fieldsDisabled = $derived(saving || confirmingDelete || $connection.offline)
   let deleteButton = $state()
   let keepButton = $state()
 
@@ -72,8 +79,18 @@
     if (!controller) {
       confirmingDelete = false
       childConfirmation = null
+      interrupted = false
     }
     return () => controller?.dispose()
+  })
+
+  $effect(() => {
+    autosave?.setOffline($connection.offline)
+    if ($connection.offline) {
+      composing = false
+      choosingParent = false
+      updateAutosavePause()
+    }
   })
 
   function markEdited() {
@@ -105,6 +122,7 @@
     if (creating) return creating
     if (composing || choosingParent || managingTag || confirmingDelete) return false
     markdownEditor?.syncPendingInput()
+    if (interrupted && !saving) return window.confirm('Discard unsaved changes to this item?')
     return draft.id == null || autosave.flush()
   }
 
@@ -276,7 +294,7 @@
   }
 
   async function removeItem() {
-    if (saving || !confirmingDelete) return
+    if ($connection.offline || saving || !confirmingDelete) return
     saving = true
     try {
       await onDelete(draft.id, childConfirmation?.token)
@@ -395,7 +413,7 @@
           <h2><button type="button" class="title-button" bind:this={titleButton} title="Edit name"
             disabled={fieldsDisabled} onclick={editTitle}><span>{draft.title}</span><Icon name="pencil" size={15} /></button></h2>
         {/if}
-        <EditorCloseButton label="Close item editor" disabled={fieldsDisabled || missing} {onClose} />
+        <EditorCloseButton label="Close item editor" disabled={saving || confirmingDelete || missing} {onClose} />
       </div>
       <div class="item-info">
         <button type="button" class="parent-link" bind:this={parentButton} aria-haspopup="dialog" title={parent?.title}
@@ -412,13 +430,14 @@
         {/if}
       </div>
     </header>
+    <DraftConnection {interrupted} disabled={fieldsDisabled} onRetry={() => saveNow()} />
     {#if missing}
       <DeletedDraft kind="item" {saving} onRecover={requestRecovery} {onDiscard} />
     {/if}
 
     <div class="form-body">
-      <fieldset class="body" disabled={fieldsDisabled}>
-        <div class="item-fields">
+      <fieldset class="body" disabled={saving || confirmingDelete}>
+        <fieldset class="item-fields" disabled={$connection.offline}>
           <label>Start date <input type="datetime-local" bind:value={start} oninput={markEdited} step="any" required /></label>
           <div class="end-date-field">
             <div class="end-date-heading">
@@ -434,8 +453,9 @@
               {/each}
             </select>
           </label>
-        </div>
+        </fieldset>
         <TagPicker {tags} busy={managingTag}
+          disabled={$connection.offline}
           bind:tagIds={() => draft.tagIds, ids => updateField(draft, 'tagIds', ids)} onManageTags={manageTag} />
         {#if warnings.length}
           <div class="warning" role="status">
@@ -451,12 +471,12 @@
                 onclick={() => selectPage(draft.steps[pageIndex - 1].id)}><Icon name="previous" size={17} /></button>
               <span class="page-count" aria-live="polite">{pageIndex + 1}/{draft.steps.length}</span>
               {#if lastPage}
-                <button type="button" class="add-page" aria-label="Add page" title="Add page" onclick={addPage}><Icon name="plus" size={17} /></button>
+                <button type="button" class="add-page" aria-label="Add page" title="Add page" disabled={fieldsDisabled} onclick={addPage}><Icon name="plus" size={17} /></button>
               {:else}
                 <button type="button" aria-label="Next page" title="Next page"
                   onclick={() => selectPage(draft.steps[pageIndex + 1].id)}><Icon name="next" size={17} /></button>
               {/if}
-              <button type="button" aria-label="Remove page" title="Remove page" disabled={draft.steps.length === 1} onclick={removePage}><Icon name="trash" size={16} /></button>
+              <button type="button" aria-label="Remove page" title="Remove page" disabled={fieldsDisabled || draft.steps.length === 1} onclick={removePage}><Icon name="trash" size={16} /></button>
             </div>
           </div>
           {#if activeStep && activePage}
@@ -491,16 +511,16 @@
         </p>
         <button type="button" bind:this={keepButton} aria-describedby="delete-question" disabled={saving}
           onclick={() => setDeleteConfirmation(false)}>Keep item</button>
-        <button type="button" class="confirm-delete" aria-describedby="delete-question" disabled={saving}
+        <button type="button" class="confirm-delete" aria-describedby="delete-question" disabled={saving || $connection.offline}
           onclick={removeItem}>{saving ? 'Deleting…' : 'Delete item'}</button>
       {:else}
         {#if draft.id != null}
-          <button type="button" class="delete" bind:this={deleteButton} disabled={saving}
+          <button type="button" class="delete" bind:this={deleteButton} disabled={fieldsDisabled}
             onclick={() => setDeleteConfirmation(true)}>Delete</button>
           <AutosaveIndicator {pending} />
         {:else}
           <button type="button" class="cancel" disabled={saving} onclick={onClose}>Cancel</button>
-          <button type="submit" class="save" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+          <button type="submit" class="save" disabled={fieldsDisabled}>{saving ? 'Saving…' : 'Save'}</button>
         {/if}
       {/if}
     </footer>
@@ -535,7 +555,7 @@
   .item-id { font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .form-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
   .body { flex: 1 0 auto; display: flex; flex-direction: column; gap: 7.5px; min-width: 0; margin: 0; border: 0; padding: var(--footer-gap) 12px; }
-  .item-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 6px 12px; }
+  .item-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 6px 12px; min-width: 0; border: 0; margin: 0; padding: 0; }
   label, h3, .end-date-field { font-size: 13px; font-weight: 600; }
   .item-fields label, .end-date-field { display: grid; min-width: 0; gap: 5px; }
   .end-date-heading { display: flex; align-items: center; gap: 2px; }

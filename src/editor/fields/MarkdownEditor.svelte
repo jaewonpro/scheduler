@@ -80,7 +80,10 @@
   })
 
   $effect(() => {
-    if (editor && editor.isEditable === disabled) editor.setEditable(!disabled, false)
+    if (editor && editor.isEditable === disabled) {
+      if (disabled) syncPendingInput()
+      editor.setEditable(!disabled, false)
+    }
   })
 </script>
 

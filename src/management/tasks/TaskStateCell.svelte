@@ -1,5 +1,6 @@
 <script>
   import { getContext } from 'svelte'
+  import { connection } from '../../items/connection.js'
   import { itemStates } from '../../items/item-model.js'
   import TagBadge from '../../ui/TagBadge.svelte'
 
@@ -19,7 +20,8 @@
 </script>
 
 {#if !row.isGroup}
-  <button type="button" data-task-state={row.itemId} disabled={saving.has(row.itemId)}
+  <button type="button" data-task-state={row.itemId} disabled={$connection.offline || saving.has(row.itemId)}
+    aria-busy={saving.has(row.itemId)}
     aria-label={'Cycle state for ' + row.title + ' · ' + description}
     title={description}
     onpointerdowncapture={event => event.stopPropagation()}
@@ -31,5 +33,6 @@
 <style>
   button { --compact-tag-radius: 4px; display: inline-flex; align-items: center; max-width: 100%; min-height: 24px; padding: 0; border: 0; background: transparent; font: inherit; cursor: pointer; }
   button:enabled:hover { filter: brightness(.94); }
-  button:disabled { cursor: wait; }
+  button:disabled { cursor: not-allowed; }
+  button[aria-busy="true"] { cursor: wait; }
 </style>

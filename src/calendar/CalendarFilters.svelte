@@ -79,27 +79,17 @@
 
 <style>
   .calendar-filters { position: relative; display: inline-flex; flex: none; align-items: center; gap: 5px; width: max-content; }
-  .calendar-filters::before {
-    content: '';
-    block-size: 22px;
-    margin-inline-end: 6px;
-    border-inline-start: 1px solid var(--control-border);
-  }
-  .filter { position: relative; }
+  .filter { position: relative; display: flex; }
   button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 5px;
-    min-height: 30px;
     padding: 4px 8px;
     border: 1px solid var(--control-border);
     border-radius: 4px;
     background: var(--surface);
     color: var(--text);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 550;
     cursor: pointer;
   }
   button:hover, button[aria-expanded="true"] { background: var(--surface-hover); }

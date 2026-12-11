@@ -1,0 +1,17 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.get_login_creds",
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "pro.jaewon.calendar",
+      "sha256_cert_fingerprints": [
+        "16:CF:56:BC:C0:CE:EF:EA:A4:D4:59:54:C4:FC:30:29:B4:E3:FB:73:93:A2:09:99:76:D8:11:EC:B1:7A:AB:10",
+        "7C:55:DC:7A:4C:65:DE:32:61:30:01:B1:C0:B7:51:27:14:32:1D:08:48:92:5F:C3:2B:25:AE:83:42:65:DD:AE",
+        "0D:93:48:7C:58:C1:A7:46:66:CC:59:55:F4:57:27:47:97:54:70:EF:70:D1:A9:96:68:92:92:72:0C:91:F7:03"
+      ]
+    }
+  }
+]

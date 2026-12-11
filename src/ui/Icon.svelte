@@ -15,6 +15,11 @@
   {:else if name === 'panel-open' || name === 'panel-close'}
     <rect x="2.5" y="4" width="19" height="16" rx="2" /><path d="M9 4v16" />
     <path d={name === 'panel-open' ? 'm14 9 3 3-3 3' : 'm17 9-3 3 3 3'} />
+  {:else if name === 'cloud-check'}
+    <path d="M7 19a5.5 5.5 0 1 1-1.2-10.9A7 7 0 0 1 19 10a4.6 4.6 0 0 1-1.5 9H7Z" />
+    <path d="m9 12 2.2 2.2L15.5 10" />
+  {:else if name === 'cloud-off'}
+    <path d="M3 3l18 18M8.7 5a7 7 0 0 1 10.3 5 4.6 4.6 0 0 1 2 7.3M17 19H7a5.5 5.5 0 0 1-1.2-10.9L6.4 7" />
   {:else if name === 'search'}
     <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" />
   {:else if name === 'chevron'}

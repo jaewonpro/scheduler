@@ -1,4 +1,5 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, normalizePath } from 'vite'
 import { apiMiddleware, frontendMiddleware } from './server/server.mjs'
@@ -10,7 +11,9 @@ const dbFile = databaseFile(project)
 const storageFiles = sqliteFiles(dbFile)
 const dataPaths = storageFiles.flatMap(path => [normalizePath(path), normalizePath(path) + '.*'])
 const privateFiles = [
-  '**/data/**', '**/server/**', '**/dist/**', '**/*.sqlite', '**/*.sqlite-{journal,shm,wal}',
+  // Vite loads /@vite/client and /@vite/env from its own node_modules/vite/dist.
+  '**/data/**', '**/server/**', normalizePath(resolve(project, 'dist')) + '/**',
+  '**/*.sqlite', '**/*.sqlite-{journal,shm,wal}',
   ...dataPaths,
 ]
 

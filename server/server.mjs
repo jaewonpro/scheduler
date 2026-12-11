@@ -10,11 +10,22 @@ import { createTagOperations } from './items/tags/operations.mjs'
 import { calendarStore } from './storage/sqlite/store.mjs'
 import { databaseFile } from './storage/files.mjs'
 
-function apiMiddleware(dbFile) {
+function parsePublicOrigin(value) {
+  if (value === undefined) return undefined
+  const url = URL.parse(value)
+  if (!url || !['http:', 'https:'].includes(url.protocol) || url.href !== url.origin + '/') {
+    throw new Error('CALENDAR_ORIGIN must be an HTTP or HTTPS origin without credentials, path, query or fragment.')
+  }
+  return url.origin
+}
+
+function apiMiddleware(dbFile, { publicOrigin } = {}) {
   const store = calendarStore({ dbFile })
   const api = createApiHandler({
+    publicOrigin: parsePublicOrigin(publicOrigin),
     events: createEventOperations(store),
     tags: createTagOperations(store),
+    revision: store.revision,
   })
   api.ready = store
   api.close = store.close
@@ -42,7 +53,7 @@ if (process.argv[1] && resolve(process.argv[1]) === entryFile) {
 
     const distDir = dirname(entryFile)
     const dbFile = databaseFile(dirname(distDir))
-    const api = apiMiddleware(dbFile)
+    const api = apiMiddleware(dbFile, { publicOrigin: process.env.CALENDAR_ORIGIN })
     await api.ready()
       
     const frontend = frontendMiddleware(distDir)

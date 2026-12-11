@@ -1,11 +1,13 @@
 <script>
+  import { connection } from '../../items/connection.js'
+
   let { kind, saving, onRecover, onDiscard } = $props()
 </script>
 
 <div class="recovery">
   <p role="alert">This {kind} was deleted. Your edits are still here.</p>
   <div class="actions">
-    <button type="button" class="primary" disabled={saving} onclick={onRecover}>Save as new {kind}</button>
+    <button type="button" class="primary" disabled={saving || $connection.offline} onclick={onRecover}>Save as new {kind}</button>
     <button type="button" disabled={saving} onclick={onDiscard}>Discard draft</button>
   </div>
 </div>

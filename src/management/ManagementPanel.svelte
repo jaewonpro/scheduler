@@ -1,4 +1,5 @@
 <script>
+  import { connection } from '../items/connection.js'
   import Icon from '../ui/Icon.svelte'
 
   let { title, onNewTask, controls, children, footer } = $props()
@@ -9,7 +10,7 @@
   <header class="toolbar">
     <h1 id={headingId}>{title}</h1>
     {@render controls?.()}
-    <button type="button" class="new-task" onclick={onNewTask}><Icon name="plus" size={14} /> New task</button>
+    <button type="button" class="new-task" disabled={$connection.offline} onclick={onNewTask}><Icon name="plus" size={14} /> New task</button>
   </header>
   <div class="frame">
     {@render children()}
@@ -53,9 +54,10 @@
     line-height: 1.3;
     cursor: pointer;
   }
-  .toolbar :global(button:hover) { background: var(--surface-hover); }
+  .toolbar :global(button:enabled:hover) { background: var(--surface-hover); }
   .toolbar :global(button:not([aria-pressed="true"]):enabled:hover) { color: light-dark(var(--accent), var(--text-muted)); }
   .new-task { margin-inline-start: auto; gap: 4px; }
+  .new-task:disabled { cursor: not-allowed; opacity: .6; }
   .frame { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: var(--inset); border: 1px solid var(--line); }
   footer { padding: 6px 9px; background: var(--surface-muted); color: var(--text-muted); border-top: 1px solid var(--line); font-size: 12px; font-variant-numeric: tabular-nums; }
 </style>

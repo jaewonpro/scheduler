@@ -1,4 +1,5 @@
 import { toCalendarEvent } from './item-model.js'
+import { connection } from './connection.js'
 import { descriptionEdits } from './description-edits.js'
 import { groupTagId, inheritParentGroup } from '../../shared/group-tags.mjs'
 
@@ -9,9 +10,20 @@ let summaryOwners = 0
 let summaryController
 let summarySnapshot
 
-async function request(url, options) {
-  const response = await fetch(url, options)
+async function request(url, options, session = connection.session) {
+  if (connection.offline) throw new Error('Disconnected. Calendar is read-only.')
+  if (session !== connection.session) throw new Error('Connection interrupted. Please try again.')
+  const timeout = AbortSignal.timeout(20_000)
+  const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout
+  let response
+  try {
+    response = await fetch(url, { ...options, signal })
+  } catch (error) {
+    if (!options?.signal?.aborted) connection.unavailable(session)
+    throw error
+  }
   if (!response.ok) {
+    if ([502, 503, 504].includes(response.status)) connection.unavailable(session)
     const detail = await response.json().catch(() => null)
     const path = url.split('?', 1)[0]
     // Older running servers interpret "batch" as an item ID.
@@ -47,7 +59,12 @@ async function request(url, options) {
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('The events API did not return JSON.')
   }
-  return response.json()
+  try {
+    return await response.json()
+  } catch (error) {
+    if (!options?.signal?.aborted && (timeout.aborted || error instanceof TypeError)) connection.unavailable(session)
+    throw error
+  }
 }
 
 // A write may be queued during a read. Return a snapshot that includes it.
@@ -82,7 +99,7 @@ export function loadTags(signal) {
   return afterWrites(() => request(tagsUrl, { signal, cache: 'no-store' }), signal)
 }
 
-function invalidateSummaries() {
+export function invalidateSummaries() {
   summarySnapshot = undefined
 }
 
@@ -199,6 +216,9 @@ export function eventSource(reportError, receiveTags, getExcludedTags = () => []
 }
 
 function write(url, method, data, creationKey) {
+  if (connection.offline) return Promise.reject(new Error('Disconnected. Calendar is read-only.'))
+  // A queued write must not outlive a disconnect, even after a quick reconnect.
+  const session = connection.session
   const body = JSON.stringify(data)
   invalidateSummaries()
   const result = pendingWrites.then(() => request(url, {
@@ -208,7 +228,7 @@ function write(url, method, data, creationKey) {
       ...(creationKey && { 'Idempotency-Key': creationKey }),
     },
     body,
-  }))
+  }, session))
   pendingWrites = result.then(() => {}, () => {})
   return result
 }

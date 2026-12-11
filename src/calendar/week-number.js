@@ -9,6 +9,13 @@ export function weekLabel(date) {
   return `W${String(week).padStart(2, '0')}`
 }
 
+export function weekHasEvents(weekStart, events) {
+  if (!events.length) return false
+  const nextWeek = new Date(weekStart)
+  nextWeek.setDate(nextWeek.getDate() + 7)
+  return events.some(event => event.start < nextWeek && event.end > weekStart)
+}
+
 export function formatWeekTitle(start, end) {
   const weekRange = new Intl.DateTimeFormat(undefined, {
     year: 'numeric',

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -49,6 +50,8 @@ async function openStore(dbFile) {
 }
 
 export function calendarStore({ dbFile }) {
+  const instance = randomUUID()
+  let localRevision = 0
   let pending
   let closed = false
   const getStore = () => {
@@ -62,11 +65,17 @@ export function calendarStore({ dbFile }) {
 
   async function run(action, write) {
     const store = await getStore()
-    return transaction(store.db, () => action(store), write)
+    // data_version only tracks other connections. Count local changes on
+    // successful commits, since SQLite's total_changes also includes rollbacks.
+    const before = write && store.totalChanges()
+    const result = transaction(store.db, () => action(store), write)
+    if (write && store.totalChanges() !== before) localRevision++
+    return result
   }
 
   getStore.read = action => run(action, false)
   getStore.write = action => run(action, true)
+  getStore.revision = () => getStore.read(store => `${instance}:${localRevision}:${store.dataVersion()}`)
   getStore.close = async () => {
     if (closed) return
     closed = true

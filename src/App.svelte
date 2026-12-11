@@ -7,9 +7,11 @@
   import ItemEditorHost from './editor/ItemEditorHost.svelte'
   import ToastRegion from './ui/ToastRegion.svelte'
   import Icon from './ui/Icon.svelte'
+  import { lastView, rememberView } from './ui/view-preferences.js'
 
   import { forgetTagFilter } from './calendar/view-filters.js'
-  import { setItemPage } from './items/events-api.js'
+  import { connection } from './items/connection.js'
+  import { invalidateSummaries, setItemPage } from './items/events-api.js'
   import { createTaskStateChanges } from './management/tasks/task-state-changes.js'
   import { showToast } from './ui/toasts.js'
   
@@ -26,8 +28,15 @@
     return pages.find(page => page.href === window.location.hash) ?? pages[0]
   }
 
-  let page = $state.raw(currentPage())
-  let calendarSection = $state(calendarRoute(currentPage().id))
+  // Restore only on a bare launch. Explicit links and Back/Forward use the URL.
+  if (!window.location.hash) {
+    const href = lastView('page', pages.map(page => page.href))
+    if (href) history.replaceState(history.state, '', href)
+  }
+  const initialPage = currentPage()
+  let page = $state.raw(initialPage)
+  let calendarSection = $state(calendarRoute(initialPage.id))
+  $effect(() => rememberView('page', page.href))
   let managing = $derived(!calendarRoute(page.id))
   let contentWidth = $state(0)
   let calendarPage = $state()
@@ -63,7 +72,30 @@
     storageFailed: () => showToast('Browser storage is unavailable. Keep the page open until the state saves.', 'warning'),
   })
   setContext('task-state-changes', { changes, previews, saving })
-  onMount(changes.restore)
+  onMount(() => {
+    const stop = connection.start({
+      onOffline() {
+        const cancelled = changes.cancelPending()
+        showToast(cancelled
+          ? 'Disconnected. Pending state changes were canceled. Calendar is read-only.'
+          : 'Disconnected. Calendar is read-only. Retrying every 30 seconds.', 'warning')
+      },
+      onRefresh(recovered) {
+        if (recovered) showToast('Connection restored.')
+        invalidateSummaries()
+        editorChanged()
+      },
+    })
+    changes.restore()
+    return stop
+  })
+
+  async function recheck() {
+    const wasOffline = $connection.offline
+    const reachable = await connection.check()
+    if (reachable && !wasOffline) showToast('Connected to the calendar server.')
+    if (!reachable && wasOffline) showToast('Still disconnected. Calendar is read-only.', 'warning')
+  }
 
   function calendarRoute(id) {
     return id === 'calendar' || id === 'timeline' ? id : null
@@ -172,7 +204,7 @@
 
 <svelte:head><title>{page.title}</title></svelte:head>
 <svelte:window onstorage={syncPreferences} onhashchange={navigate}
-  onpagehide={() => { leavingPage = true }} onpageshow={() => { leavingPage = false; changes.restore() }} />
+  onpagehide={() => { leavingPage = true }} onpageshow={() => { leavingPage = false; if (!$connection.offline) changes.restore() }} />
 
 <a class="skip-link" href="#calendar-content" onclick={skipToContent}>Skip to {page.title.toLowerCase()}</a>
 <header class="topbar">
@@ -189,6 +221,12 @@
       <option value="dark">Dark</option>
     </select>
   </label>
+  <button type="button" class="connection-check" aria-label="Recheck connection now"
+    title={($connection.offline ? 'Disconnected. Read-only.' : 'Connected.') + ' Recheck connection now'}
+    aria-busy={$connection.checking} disabled={$connection.checking} onclick={recheck}>
+    <Icon name={$connection.offline ? 'cloud-off' : 'cloud-check'} size={21} />
+    {#if $connection.offline}Read-only{/if}
+  </button>
 </header>
 
 <div class="workspace" class:light={!dark} class:sidebar-collapsed={!sidebarOpen} class:ec-dark={theme === 'dark'} class:ec-auto-dark={theme === 'system'}>

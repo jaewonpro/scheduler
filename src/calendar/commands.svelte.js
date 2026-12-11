@@ -13,12 +13,17 @@ function readCut(fallback = null) {
   }
 }
 
-export function createCalendarCommands(selection, getRecords, onChange, notify, confirmDeletion) {
+export function createCalendarCommands(selection, getRecords, onChange, notify, confirmDeletion, canEdit = () => true) {
   let cut = $state.raw(readCut())
   let busy = false
   let copiedText = ''
   let pasteKey = null
   const copies = createCalendarCopy(loadItemDetails, notify)
+
+  function canUseShortcuts(event) {
+    // Even Copy needs the server to supply the complete description pages.
+    return canEdit() && selection.canUseShortcuts(event)
+  }
 
   function resetPasteKey() {
     pasteKey = null
@@ -54,7 +59,7 @@ export function createCalendarCommands(selection, getRecords, onChange, notify, 
 
   function copyOrCut(event) {
     forgetClipboard()
-    if (event.defaultPrevented || !selection.canUseShortcuts(event) || !selection.ids.length) {
+    if (event.defaultPrevented || !canUseShortcuts(event) || !selection.ids.length) {
       copies.cancel()
       return
     }
@@ -85,7 +90,7 @@ export function createCalendarCommands(selection, getRecords, onChange, notify, 
   }
 
   function paste(event) {
-    if (event.defaultPrevented || !selection.canUseShortcuts(event)) return
+    if (event.defaultPrevented || !canUseShortcuts(event)) return
     // A host may deliver its native paste after keyup has handled the same shortcut.
     const alreadyHandled = pasteKey?.handled && pasteKey.target === selection.target
     resetPasteKey()
@@ -124,7 +129,7 @@ export function createCalendarCommands(selection, getRecords, onChange, notify, 
   }
 
   async function pasteItems(payload, target) {
-    if (busy) return
+    if (busy || !canEdit()) return
     busy = true
     try {
       const moving = payload.mode === 'cut'
@@ -162,7 +167,7 @@ export function createCalendarCommands(selection, getRecords, onChange, notify, 
     // Leave keydown to the browser so the native paste gets first use of the
     // current system clipboard. Some hosts send only the keyboard shortcut.
     if (!isPasteKey(event) || !pasteKey || pasteKey.handled || pasteKey.target !== selection.target
-      || !selection.canUseShortcuts(event)) return
+      || !canUseShortcuts(event)) return
     const payload = decodeCalendarClipboard(copiedText)
     if (payload || copies.read(copiedText)) {
       pasteKey.handled = true
@@ -179,7 +184,7 @@ export function createCalendarCommands(selection, getRecords, onChange, notify, 
     const prompt = { ids, title: records.length === 1 ? records[0].title : null }
     if (!await confirmDeletion(prompt)) return false
     let token
-    while (selection.ids === ids) {
+    while (canEdit() && selection.ids === ids) {
       try {
         await changeItems({ action: 'delete', ids, expectedVersions, ...(token && { orphanChildren: token }) })
         return true
@@ -194,13 +199,13 @@ export function createCalendarCommands(selection, getRecords, onChange, notify, 
 
   async function keydown(event) {
     if (isPasteKey(event) && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
-      if (!event.repeat && !event.defaultPrevented && copiedText && selection.target && selection.canUseShortcuts(event)) {
+      if (!event.repeat && !event.defaultPrevented && copiedText && selection.target && canUseShortcuts(event)) {
         pasteKey = { target: selection.target, handled: false }
       }
       return
     }
     if (event.defaultPrevented || event.key !== 'Delete' || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey
-      || !selection.canUseShortcuts(event) || !selection.ids.length) return
+      || !canUseShortcuts(event) || !selection.ids.length) return
     event.preventDefault()
     if (busy) return
     busy = true

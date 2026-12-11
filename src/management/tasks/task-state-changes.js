@@ -131,5 +131,16 @@ export function createTaskStateChanges({ save, preview, failed, storage, storage
     return Promise.all([...pending.keys()].map(flush))
   }
 
-  return { cycle, restore, flush, flushAll }
+  function cancelPending() {
+    let cancelled = 0
+    for (const [id, entry] of pending) {
+      // Requests already sent may still succeed. Let persist() reconcile them.
+      if (entry.request) continue
+      clear(id, entry)
+      cancelled++
+    }
+    return cancelled
+  }
+
+  return { cycle, restore, flush, flushAll, cancelPending }
 }

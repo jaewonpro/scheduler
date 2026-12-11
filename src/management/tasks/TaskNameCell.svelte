@@ -2,7 +2,7 @@
   import { getContext } from 'svelte'
   
   import Icon from '../../ui/Icon.svelte'
-  import ItemId from '../../ui/ItemId.svelte'
+  import ItemName from '../../ui/ItemName.svelte'
 
   let { row, api } = $props()
   const openTask = getContext('open-task')
@@ -24,8 +24,7 @@
   {:else}
     <button class="name" type="button" title={row.title}
       onclickcapture={event => { event.stopPropagation(); openTask(row.itemId) }}>
-      <span class="title">{row.title}</span>
-      <ItemId id={row.itemId} />
+      <ItemName name={row.title} id={row.itemId} />
     </button>
   {/if}
 </div>
@@ -37,7 +36,6 @@
   .disclosure:hover { color: light-dark(var(--accent), var(--wx-color-font)); }
   .empty-group { padding-inline-start: 22px; color: var(--text-muted); font-weight: 600; }
   .disclosure span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .name { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; text-align: start; }
-  .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .name:hover .title { text-decoration: underline; }
+  .name { display: inline-flex; min-width: 0; text-align: start; }
+  .name:hover { --name-decoration: underline; }
 </style>

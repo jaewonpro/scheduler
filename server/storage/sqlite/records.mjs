@@ -97,6 +97,13 @@ export class CalendarRecords {
     return statement
   }
 
+  dataVersion() {
+    return this.#sql('PRAGMA data_version').get().data_version
+  }
+  totalChanges() {
+    return this.#sql('SELECT total_changes() AS count').get().count
+  }
+
   #events({ ids, from, to, excludedTagIds } = {}, details = false) {
     const clauses = []
     const values = []

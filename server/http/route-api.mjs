@@ -111,9 +111,20 @@ function createTagsHandler(tags) {
   })
 }
 
-export function createApiHandler({ events, tags }) {
+export function createApiHandler({ events, tags, revision, publicOrigin }) {
   const handleEvents = createEventsHandler(events)
   const handleTags = createTagsHandler(tags)
+  const handleStatus = createResourceHandler({
+    name: 'status',
+    label: 'Calendar',
+    routes: {
+      '': {
+        async GET() {
+          return { revision: await revision() }
+        },
+      },
+    },
+  })
 
   return function middleware(req, res, next) {
     const path = req.url.split('?', 1)[0]
@@ -121,11 +132,12 @@ export function createApiHandler({ events, tags }) {
 
     if (['POST', 'PATCH', 'DELETE'].includes(req.method)) {
       const origin = req.headers.origin
-      const expectedOrigin = (req.socket.encrypted ? 'https://' : 'http://') + req.headers.host
-      if ((origin && origin !== expectedOrigin) || req.headers['sec-fetch-site'] === 'cross-site') {
+      const expectedOrigin = publicOrigin ?? ((req.socket.encrypted ? 'https://' : 'http://') + req.headers.host)
+      if ((origin !== undefined && origin !== expectedOrigin) || req.headers['sec-fetch-site'] === 'cross-site') {
         return sendForbidden(res)
       }
     }
+    if (path === '/api/status' || path === '/api/status/') return handleStatus(req, res)
     if (path === '/api/tags' || path.startsWith('/api/tags/')) return handleTags(req, res)
     return handleEvents(req, res)
   }

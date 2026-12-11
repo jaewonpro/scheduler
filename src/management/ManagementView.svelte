@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte'
+  import { connection } from '../items/connection.js'
   import { cycleItemState, loadSummaries, retainSummaries, setItemState } from '../items/events-api.js'
   import { dismissToast, showToast } from '../ui/toasts.js'
 
@@ -46,7 +47,10 @@
   })
 
   export async function refresh(reload = true) {
-    if (!lifetime) return
+    if (!lifetime || $connection.offline) {
+      loading = false
+      return
+    }
     const current = ++revision
     if (loadErrorToast != null) dismissToast(loadErrorToast)
     loading = true
@@ -58,7 +62,7 @@
         ready = true
       }
     } catch (cause) {
-      if (current === revision) {
+      if (current === revision && !$connection.offline) {
         loadErrorToast = showToast('Could not load tasks. ' + cause.message, 'error', { label: 'Retry', run: refresh })
       }
     } finally {
@@ -104,6 +108,8 @@
   {:else if loadingView}
     <p role="status">Loading view…</p>
   {/if}
+{:else if $connection.offline}
+  <p role="status">Reconnect to load tasks.</p>
 {:else if loading}
   <p role="status">Loading tasks…</p>
 {/if}

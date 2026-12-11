@@ -1,5 +1,6 @@
 <script>
   import { onDestroy, tick } from 'svelte'
+  import { connection } from '../items/connection.js'
   import { createDraftCreation, deleteItem, deleteTag, loadEditorData, loadItem, loadSummaries, loadTag, retainSummaries, saveItem, saveTag } from '../items/events-api.js'
   import { groupIdSet, groupTagId, withItemGroup } from '../../shared/group-tags.mjs'
   import { itemDateWarnings } from '../items/item-model.js'
@@ -110,6 +111,7 @@
   }
 
   export async function open(initial, select) {
+    if ($connection.offline) return
     const intent = ++navigation
     if (revisionReview || tagDialog) return
     if (initial.id != null && (baseline?.id === initial.id || openingId === initial.id)) {
@@ -320,6 +322,7 @@
   }
 
   async function manageTag(id) {
+    if ($connection.offline) return null
     closeTag()
     const controller = new AbortController()
     tagRead = controller

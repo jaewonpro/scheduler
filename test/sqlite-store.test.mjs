@@ -8,6 +8,23 @@ import { temporaryCalendar, writeCalendarDatabase } from '../test-support/calend
 
 const start = '2026-12-09T11:00:00.000Z'
 
+test('rolled-back changes do not advance the calendar revision', async t => {
+  const { dir } = await temporaryCalendar(t)
+  const store = calendarStore({ dbFile: join(dir, 'calendar.sqlite') })
+  try {
+    const before = await store.revision()
+    await assert.rejects(store.write(records => {
+      records.setCounter('event', 1)
+      throw new Error('Abort write')
+    }), /Abort write/)
+    assert.equal(await store.revision(), before)
+    await store.write(records => records.setCounter('event', 1))
+    assert.notEqual(await store.revision(), before)
+  } finally {
+    await store.close()
+  }
+})
+
 test('opening a foreign or unsupported database leaves its contents intact', async t => {
   const { dir } = await temporaryCalendar(t)
   const dbFile = join(dir, 'calendar.sqlite')

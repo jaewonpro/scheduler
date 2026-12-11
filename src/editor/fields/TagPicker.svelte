@@ -3,10 +3,14 @@
   import TagBadge from '../../ui/TagBadge.svelte'
   import { groupTagId, withItemGroup } from '../../../shared/group-tags.mjs'
 
-  let { tags, tagIds = $bindable([]), busy = false, onManageTags } = $props()
+  let { tags, tagIds = $bindable([]), busy = false, disabled = false, onManageTags } = $props()
   const id = $props.id()
   let root, trigger
   let open = $state(false)
+
+  $effect(() => {
+    if (disabled) open = false
+  })
 
   let choices = $derived([...tags].sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name)))
   let selected = $derived(choices.filter(tag => tagIds.includes(tag.id)))
@@ -63,7 +67,7 @@
 
 <div class="tag-picker" bind:this={root}>
   <label id={id + '-label'} for={id}>Tags</label>
-  <button type="button" class="trigger" {id} bind:this={trigger} aria-expanded={open} disabled={busy} aria-busy={busy}
+  <button type="button" class="trigger" {id} bind:this={trigger} aria-expanded={open} disabled={busy || disabled} aria-busy={busy}
     aria-controls={id + '-choices'} aria-labelledby={id + '-label ' + id + '-summary'}
     onclick={() => { open = !open }}>
     <span id={id + '-summary'} class="summary">

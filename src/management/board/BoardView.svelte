@@ -4,6 +4,7 @@
   import { SvelteSet } from 'svelte/reactivity'
   import BoardCard from './BoardCard.svelte'
   import ManagementPanel from '../ManagementPanel.svelte'
+  import { connection } from '../../items/connection.js'
   import { itemStates, makeDraft } from '../../items/item-model.js'
   import { showToast } from '../../ui/toasts.js'
 
@@ -25,6 +26,13 @@
   const moving = new SvelteSet()
   let board
   setContext('board-state', { moving, changeState, get tags() { return tagsById } })
+
+  function preventTouchDrag(event) {
+    // Keep native scrolling and taps while skipping SVAR's drag listener.
+    if (event.pointerType === 'touch' && event.target.closest('[data-kanban-card-id]')) {
+      event.stopPropagation()
+    }
+  }
 
   async function focusState(id) {
     await tick()
@@ -58,7 +66,7 @@
 
   async function changeState(item, state, keepFocus = false) {
     const id = item.id
-    if (moving.has(id)) return
+    if ($connection.offline || moving.has(id)) return
     moving.add(id)
     try {
       await onMove(item, state)
@@ -77,7 +85,7 @@
       return false
     })
     api.intercept('add-card', ({ card }) => {
-      onOpenItem(makeDraft(null, null, null, card.column))
+      if (!$connection.offline) onOpenItem(makeDraft(null, null, null, card.column))
       return false
     })
     api.intercept('move-card', async ({ id, column }) => {
@@ -90,9 +98,9 @@
 </script>
 
 <ManagementPanel title="Board" onNewTask={() => onOpenItem(makeDraft())}>
-  <div class="board-view" bind:this={board}>
+  <div class="board-view" role="presentation" bind:this={board} onpointerdowncapture={preventTouchDrag}>
     <Theme fonts={false}>
-      <Kanban {cards} {columns} {init} {render} cardContent={BoardCard}
+      <Kanban {cards} {columns} {init} {render} readonly={$connection.offline} cardContent={BoardCard}
         cardCss={card => card.id === selectedItemId ? 'item-selected' : ''} />
     </Theme>
   </div>
@@ -112,7 +120,7 @@
   }
   .board-view :global(.wx-willow-theme .wx-column-header button:hover),
   .board-view :global(.wx-willow-theme .wx-expand:hover) { color: var(--accent); }
-  .board-view :global(.wx-card) { padding: 0; border: 0; border-radius: 0; box-shadow: var(--card-shadow); }
+  .board-view :global(.wx-card) { padding: 0; border: 0; border-radius: 0; box-shadow: var(--card-shadow); touch-action: auto; }
   .board-view :global(.wx-card.item-selected) { outline: 2px solid var(--selection); outline-offset: -2px; }
   /* Keep the stock board controls visible without loading SVAR's CDN icon font. */
   .board-view :global(.wx-column .wx-icon) { margin: 0; font: 19px/1 system-ui, sans-serif; }

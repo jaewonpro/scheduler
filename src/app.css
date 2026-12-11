@@ -91,7 +91,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   letter-spacing: -.7px;
 }
 .brand-mark { display: block; }
-.sidebar-toggle {
+.sidebar-toggle, .connection-check {
   display: grid;
   place-items: center;
   flex: none;
@@ -104,7 +104,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   color: inherit;
   cursor: pointer;
 }
-.sidebar-toggle:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.connection-check {
+  display: inline-flex;
+  margin-inline-start: auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  padding-inline: 7px;
+  font: 600 12px/1 system-ui, sans-serif;
+  white-space: nowrap;
+}
+.connection-check:disabled { cursor: progress; opacity: .65; }
+.sidebar-toggle:hover, .connection-check:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 .package-version { font: 12px/1.5 "Cascadia Mono", Consolas, monospace; color: #c1c3d1; }
 .package-version b { color: #e0d9ff; font-weight: 500; margin-left: 3px; }
 .theme-picker { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
@@ -191,7 +203,15 @@ h1 { margin: 0; font-size: clamp(26px, 2.2vw, 36px); line-height: 1.2; font-weig
 .calendar-panel .ec-toolbar { gap: 8px 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .calendar-panel .ec-toolbar > div:empty { display: none; }
 .calendar-panel .ec-title { font-size: 18px; font-weight: 630; letter-spacing: -.04em; }
-.calendar-panel .ec-button { font-family: inherit; font-size: 12px; font-weight: 550; padding: 5px 9px; }
+.calendar-panel .ec-toolbar button {
+  box-sizing: border-box;
+  height: 30px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+.calendar-panel .ec-button { padding: 5px 9px; }
 .calendar-panel .ec-button:disabled { color: var(--text-muted); }
 .calendar-panel .ec-day.ec-other-month time { color: var(--text-muted); opacity: 1; }
 .calendar-panel .ec-popup { color: var(--text); box-shadow: var(--popup-shadow); }

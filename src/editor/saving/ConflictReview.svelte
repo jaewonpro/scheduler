@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte'
+  import { connection } from '../../items/connection.js'
 
   let { review, onResolve, onCancel } = $props()
   const headingId = $props.id()
@@ -19,7 +20,7 @@
     {#if review.conflicts.length}
       <p>Choose which edits to save.</p>
       {#each review.conflicts as conflict (conflict.key)}
-        <fieldset>
+        <fieldset disabled={$connection.offline}>
           <legend>{conflict.label}</legend>
           {#each ['mine', 'latest'] as side}
             {@const value = side === 'mine' ? conflict.mine : conflict.theirs}
@@ -44,7 +45,7 @@
   </div>
   <footer>
     <button type="button" onclick={onCancel}>Keep editing</button>
-    <button type="button" class="primary" disabled={!ready} onclick={() => onResolve(review.resolve(choices))}>Apply changes</button>
+    <button type="button" class="primary" disabled={!ready || $connection.offline} onclick={() => onResolve(review.resolve(choices))}>Apply changes</button>
   </footer>
 </dialog>
 

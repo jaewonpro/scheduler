@@ -7,13 +7,18 @@ function setup(t, save = async () => true) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
   const writes = t.mock.fn(save)
   const indicators = []
-  const editor = createAutosave({ save: writes, onPending: active => indicators.push(active) })
+  let interrupted = false
+  const editor = createAutosave({
+    save: writes,
+    onPending: active => indicators.push(active),
+    onInterrupted: value => { interrupted = value },
+  })
   const count = () => writes.mock.callCount()
   async function advance(ms) {
     t.mock.timers.tick(ms)
     await setImmediate()
   }
-  return { editor, indicators, count, advance }
+  return { editor, indicators, count, advance, interrupted: () => interrupted }
 }
 
 test('each edit resets the two-second window and the same indicator covers waiting and saving', async t => {
@@ -86,6 +91,90 @@ test('failure retains the draft without an automatic retry loop', async t => {
   assert.equal(count(), 3)
   assert.equal(await editor.flush(), true)
   assert.equal(count(), 3)
+})
+
+test('disconnecting cancels the timer and retains edits for an explicit retry', async t => {
+  const { editor, indicators, count, advance, interrupted } = setup(t)
+  editor.changed()
+  await advance(1500)
+  editor.setOffline(true)
+  assert.equal(interrupted(), true)
+  assert.deepEqual(indicators, [true, false])
+  assert.equal(await editor.flush(), false)
+  await advance(30000)
+  editor.setOffline(false)
+  await advance(30000)
+  assert.equal(count(), 0)
+  assert.equal(interrupted(), true)
+  assert.equal(await editor.flush(), true)
+  assert.equal(interrupted(), false)
+  assert.equal(count(), 1)
+})
+
+test('a failed in-flight save stays idle through reconnect until the next edit', async t => {
+  const request = Promise.withResolvers()
+  const responses = [request.promise, true]
+  const { editor, count, advance, interrupted } = setup(t, () => responses.shift())
+  editor.changed()
+  await advance(2000)
+  editor.setOffline(true)
+  request.reject(new Error('Disconnected'))
+  await advance(0)
+  assert.equal(await editor.flush(), false)
+  editor.setOffline(false)
+  await advance(30000)
+  assert.equal(count(), 1)
+  assert.equal(interrupted(), true)
+  editor.changed()
+  await advance(1999)
+  assert.equal(count(), 1)
+  await advance(1)
+  assert.equal(count(), 2)
+  assert.equal(interrupted(), false)
+})
+
+test('a completed save leaves a clean draft free to close while offline', async t => {
+  const request = Promise.withResolvers()
+  const { editor, count, advance, interrupted } = setup(t, () => request.promise)
+  editor.changed()
+  await advance(2000)
+  editor.setOffline(true)
+  request.resolve(true)
+  assert.equal(await editor.flush(), true)
+  assert.equal(interrupted(), false)
+  assert.equal(count(), 1)
+})
+
+test('an earlier navigation cannot flush a later edit across a disconnect', async t => {
+  const request = Promise.withResolvers()
+  const { editor, count, advance, interrupted } = setup(t, () => request.promise)
+  editor.changed()
+  const leaving = editor.flush()
+  await advance(0)
+  editor.changed()
+  editor.setOffline(true)
+  editor.setOffline(false)
+  request.resolve(true)
+  assert.equal(await leaving, false)
+  assert.equal(interrupted(), true)
+  assert.equal(count(), 1)
+  assert.equal(await editor.flush(), true)
+  assert.equal(count(), 2)
+})
+
+test('a final edit arriving as the picker closes offline gets no new deadline', async t => {
+  const { editor, count, advance, interrupted } = setup(t)
+  editor.pause()
+  editor.setOffline(true)
+  assert.equal(await editor.flush(), true)
+  editor.changed()
+  editor.resume()
+  editor.setOffline(false)
+  await advance(30000)
+  assert.equal(interrupted(), true)
+  assert.equal(count(), 0)
+  assert.equal(await editor.flush(), true)
+  assert.equal(count(), 1)
 })
 
 test('a paused editor retains edits for a resumed timer or an explicit flush', async t => {

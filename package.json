@@ -12,6 +12,7 @@
   "scripts": {
     "audit:groups": "node scripts/audit-groups.mjs",
     "dev": "vite",
+    "dev:android": "vite --host 192.168.1.21 --port 9277 --strictPort",
     "build": "vite build",
     "build:server": "npm run build && node scripts/package-server.mjs",
     "preview": "vite preview"

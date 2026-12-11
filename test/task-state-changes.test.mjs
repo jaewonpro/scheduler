@@ -86,6 +86,31 @@ test('navigation flushes all pending writes immediately and reuses requests alre
   assert.deepEqual(await queue.flushAll(), [])
 })
 
+test('disconnect cancels delayed state changes without replaying them or interrupting a save in flight', async t => {
+  const response = Promise.withResolvers()
+  const { queue, writes, badges, storage, clock } = setup(t, () => response.promise)
+  queue.cycle(item(1))
+  queue.cycle(item(2))
+  queue.cycle(item(3))
+  const active = queue.flush(1)
+
+  assert.equal(queue.cancelPending(), 2)
+  assert.equal(queue.cancelPending(), 0)
+  assert.deepEqual([...badges], [[1, steps[1]]])
+  assert.equal(storage.length, 1)
+  assert.equal(queue.flush(1), active)
+  clock.tick(2000)
+  const saved = item(1, 'compile', 1001)
+  response.resolve(saved)
+  assert.deepEqual(await active, { saved, previousModifiedAt: 1000 })
+  assert.equal(badges.size, 0)
+  assert.equal(storage.length, 0)
+
+  queue.restore()
+  await queue.flushAll()
+  assert.deepEqual(writes, [[1, 'compile', 1000]])
+})
+
 test('a failed save removes the preview, reports the failure and allows another click against fresh data', async t => {
   const error = Object.assign(new Error('Changed elsewhere'), { status: 409 })
   const { queue, writes, badges, errors, clock } = setup(t, () => Promise.reject(error))

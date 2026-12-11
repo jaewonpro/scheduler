@@ -12,27 +12,32 @@
   import { groupTags } from '../../shared/group-tags.mjs'
   import CalendarFilters from './CalendarFilters.svelte'
   import TagBadge from '../ui/TagBadge.svelte'
-  import ItemId from '../ui/ItemId.svelte'
+  import ItemName from '../ui/ItemName.svelte'
+  import { connection } from '../items/connection.js'
   import { cycleItemState, eventSource, loadItems, saveEventPosition, saveEventResize } from '../items/events-api.js'
   import { itemAccent, itemDateWarnings, itemStates, makeDraft, toCalendarEvent } from '../items/item-model.js'
   import { contrastingTextColor } from '../items/tag-colors.js'
   import { allItems, eventFilterForViews, forgetTagFilter, loadViewFilters, saveViewFilter } from './view-filters.js'
-  import { formatWeekTitle, weekLabel } from './week-number.js'
+  import { formatWeekTitle, weekHasEvents, weekLabel } from './week-number.js'
   import { createCalendarSelection } from './selection.svelte.js'
   import { createCalendarCommands } from './commands.svelte.js'
   import { dismissToast, showToast } from '../ui/toasts.js'
+  import { lastView, rememberView } from '../ui/view-preferences.js'
 
   let { section = 'calendar', visible = true, onOpenItem, onItemsChanged, beforeStateChange } = $props()
   const plugins = [DayGrid, TimeGrid, List, ResourceTimeline, Interaction]
   const compact = window.innerWidth < 700
+  const tabs = {
+    calendar: ['dayGridMonth', 'timeGridWeek', 'timeGridDay', 'listWeek'],
+    timeline: ['resourceTimelineWeek', 'resourceTimelineMonth'],
+  }
   const viewsBySection = $state({
-    calendar: compact ? 'timeGridDay' : 'timeGridWeek',
-    timeline: 'resourceTimelineWeek',
+    calendar: lastView('calendar', tabs.calendar) ?? (compact ? 'timeGridDay' : 'timeGridWeek'),
+    timeline: lastView('timeline', tabs.timeline) ?? 'resourceTimelineWeek',
   })
-  const calendarTabs = compact ? 'timeGridDay,timeGridWeek,listWeek,dayGridMonth' : 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'
   const navigation = compact ? 'title prev,next' : 'prev,next today title'
   let headerToolbar = $derived({
-    start: navigation + ' ' + (section === 'timeline' ? 'resourceTimelineWeek,resourceTimelineMonth' : calendarTabs),
+    start: navigation + ' ' + tabs[section].join(','),
     center: '',
     end: 'calendarFilters',
   })
@@ -48,7 +53,13 @@
   let activeView = $derived(viewsBySection[section])
   let selectionEnabled = $derived(supportsSelection(activeView))
   const selection = createCalendarSelection(() => calendarSurface, () => selectionEnabled, () => calendar)
-  const commands = createCalendarCommands(selection, clipboardRecords, finishBatch, showToast, confirmDeletion)
+  // Parse the focused YYYY-MM-DD at local midnight so Sunday stays in its row.
+  let focusedWeek = $derived(activeView === 'dayGridMonth' && typeof selection.target === 'string'
+    ? weekLabel(new Date(selection.target + 'T00:00:00')) : '')
+  // Index once per event update, even while a drag changes the selection.
+  let eventsById = $derived(new Map(calendar?.getEvents().map(event => [Number(event.id), event])))
+  let selectedEvents = $derived(selection.ids.map(id => eventsById.get(id)).filter(Boolean))
+  const commands = createCalendarCommands(selection, clipboardRecords, finishBatch, showToast, confirmDeletion, () => !$connection.offline)
   let deleteDialog
   let deletePrompt = $state.raw(null)
   let filtersByView = $state.raw(loadViewFilters())
@@ -90,23 +101,26 @@
       retainRange = true
       return
     }
+    // Keep the last loaded range available until the server is reachable again.
+    if ($connection.offline) return
     const timer = setTimeout(discardHiddenRange, 5 * 60_000)
     return () => clearTimeout(timer)
   })
 
   function refreshRange() {
+    if ($connection.offline) return
     if (visible) calendar?.refetchEvents()
     else discardHiddenRange()
   }
 
   function confirmDeletion(prompt) {
-    if (destroyed || !visible || !calendarSurface?.contains(document.activeElement)) return false
+    if ($connection.offline || destroyed || !visible || !calendarSurface?.contains(document.activeElement)) return false
     return new Promise(resolve => { deletePrompt = { ...prompt, resolve } })
   }
 
   $effect(() => {
     if (!deletePrompt) return
-    if (selection.ids !== deletePrompt.ids || !visible) answerDeletion(false)
+    if ($connection.offline || selection.ids !== deletePrompt.ids || !visible) answerDeletion(false)
     else deleteDialog.showModal()
   })
 
@@ -120,7 +134,7 @@
   function reportLoadError(message) {
     if (destroyed) return
     if (loadErrorToastId != null) dismissToast(loadErrorToastId)
-    loadErrorToastId = message ? showToast(message, 'error', {
+    loadErrorToastId = message && !$connection.offline ? showToast(message, 'error', {
       label: 'Retry', run: refreshRange,
     }) : null
   }
@@ -134,6 +148,20 @@
 
   const fullDayHours = { slotMinTime: '00:00', slotMaxTime: '24:00' }
 
+  function revealToday() {
+    const grid = calendarSurface?.querySelector('.ec-time-grid.ec-week-view .ec-main')
+    const today = grid?.querySelector('.ec-col-head.ec-today')
+    if (!today || grid.scrollWidth <= grid.clientWidth) return
+
+    // Center a hidden day in the space beside the sticky time labels.
+    const left = grid.querySelector('.ec-header .ec-sidebar').getBoundingClientRect().right
+    const right = grid.getBoundingClientRect().left + grid.clientLeft + grid.clientWidth
+    const day = today.getBoundingClientRect()
+    if (day.left < left || day.right > right) {
+      grid.scrollLeft += (day.left + day.right - left - right) / 2
+    }
+  }
+
   function supportsSelection(view) {
     return view !== 'listWeek'
   }
@@ -143,7 +171,7 @@
   }
 
   function ensureTagCoverage(view) {
-    if (visible && rangeSource.needsTagRefetch(excludedTagsFor(view))) {
+    if (visible && !$connection.offline && rangeSource.needsTagRefetch(excludedTagsFor(view))) {
       rangeSource.cancel()
       calendar?.refetchEvents()
     }
@@ -167,6 +195,7 @@
       selection.focusDestination(slot)
       return
     }
+    if ($connection.offline) return
     const { date, resource } = slot
     const end = new Date(date.getTime() + 30 * 60_000)
     onOpenItem(makeDraft(date, end, resource?.id), selection.clear)
@@ -174,6 +203,7 @@
 
   function openSelection({ start, end, resource }) {
     calendar.unselect()
+    if ($connection.offline) return
     const state = end.getTime() < Date.now() ? 'done' : 'todo'
     onOpenItem(makeDraft(start, end, resource?.id, state), selection.clear)
   }
@@ -182,6 +212,7 @@
     // The click generated on release after a drag or resize is part of that gesture.
     if (movedPointer && jsEvent.type !== 'keydown') return
     const id = Number(event.id)
+    if ($connection.offline) return selection.selectItem(id)
     onOpenItem({ id }, () => selection.selectItem(id))
   }
 
@@ -208,11 +239,12 @@
   }
 
   async function cycleCalendarState(event) {
-    if (cyclingIds.has(event.id)) return
+    if ($connection.offline || cyclingIds.has(event.id)) return
     cyclingIds.add(event.id)
     try {
       const observed = event.extendedProps.item.modifiedAt
       const prior = await beforeStateChange?.(Number(event.id))
+      if ($connection.offline) return
       const previousModifiedAt = prior?.saved && prior.previousModifiedAt === observed ? prior.saved.modifiedAt : observed
       const saved = await cycleItemState(event.id, previousModifiedAt)
       const updated = toCalendarEvent(saved, tags)
@@ -230,8 +262,7 @@
   function clipboardRecords(ids) {
     if (ids.some(id => pendingEdits.has(String(id)))) throw new Error('Wait for the selected items to finish saving.')
     if (ids.length === 1) return [calendar?.getEventById(ids[0])?.extendedProps.item]
-    const items = new Map(calendar?.getEvents().map(event => [event.id, event.extendedProps.item]))
-    return ids.map(id => items.get(String(id)))
+    return ids.map(id => eventsById.get(id)?.extendedProps.item)
   }
 
   function finishBatch(savedItems, deletedIds) {
@@ -257,6 +288,8 @@
   async function persistEdit(info) {
     const { event, oldEvent, oldResource, newResource } = info
     movedPointer = true
+    // A drag may have started before the connection was lost.
+    if ($connection.offline) return info.revert()
     const move = ++lastMove
     // Several drags on one item can finish before their writes settle.
     const edit = pendingEdits.get(event.id) ?? { confirmed: oldEvent, count: 0 }
@@ -302,27 +335,35 @@
     }),
     views: {
       dayGridMonth: { weekNumbers: true },
-      timeGridWeek: { pointer: true, ...fullDayHours, titleFormat: formatWeekTitle },
+      timeGridWeek: { pointer: true, ...fullDayHours, titleFormat: formatWeekTitle, columnWidth: 'minmax(100px, 1fr)' },
       timeGridDay: { pointer: true, ...fullDayHours },
-      resourceTimelineWeek: { pointer: true, filterResourcesWithEvents: true },
+      resourceTimelineWeek: { pointer: true, filterResourcesWithEvents: true, titleFormat: formatWeekTitle },
       resourceTimelineMonth: { filterResourcesWithEvents: true },
     },
-    datesSet() {
+    datesSet({ view }) {
       hoveredWeek = ''
       answerDeletion(false)
       selection.clear()
+      if (view.type === 'timeGridWeek') tick().then(revealToday)
     },
     viewDidMount({ view }) {
       selection.clear()
-      viewsBySection[view.type.startsWith('resourceTimeline') ? 'timeline' : 'calendar'] = view.type
+      const group = tabs.timeline.includes(view.type) ? 'timeline' : 'calendar'
+      viewsBySection[group] = view.type
+      rememberView(group, view.type)
+      // List and Week can share a range, so switching between them skips datesSet.
+      if (view.type === 'timeGridWeek') revealToday()
       ensureTagCoverage(view.type)
     },
     get resources() { return groupResources },
     nowIndicator: true,
     allDaySlot: false,
-    editable: true,
+    // The interaction plugin's specific flags take precedence over editable.
+    get editable() { return !$connection.offline },
+    get eventStartEditable() { return !$connection.offline },
+    get eventDurationEditable() { return !$connection.offline },
     eventResizableFromStart: true,
-    selectable: true,
+    get selectable() { return !$connection.offline },
     dateClick: openSlot,
     select: openSelection,
     eventClick: openExisting,
@@ -376,17 +417,12 @@
           ? Number(event.id) : undefined}
         {@const selected = selection.ids.includes(selectableId)}
         {@const cut = supportsSelection(view.type) && commands.cutIds.includes(selectableId)}
-        {#snippet itemName(showState)}
-          {#if showState}<span aria-hidden="true">{itemStates[state].icon}</span>{/if}
-          <span class="event-name">{event.title}</span>
-          <ItemId id={itemId} />
-        {/snippet}
         {#if view.type === 'dayGridMonth' || view.type.startsWith('resourceTimeline')}
           <div class="compact-event" style:background-color={accent} style:color={contrastingTextColor(accent)}
             style:--item-id-color={contrastingTextColor(accent, true)}
             data-selection-id={selectableId} class:item-selected={selected} class:item-cut={cut}>
             <h4 class="ec-event-title item-heading" title={titleAndState} aria-label={titleAndState}>
-              {@render itemName(true)}
+              <ItemName name={event.title} id={itemId} icon={itemStates[state].icon} />
             </h4>
           </div>
         {:else}
@@ -399,7 +435,7 @@
             <div class="item-content">
               <div class="item-summary">
                 <h4 class="ec-event-title item-heading" aria-label={sideState ? titleWithId : titleAndState}>
-                  {@render itemName(!sideState)}
+                  <ItemName name={event.title} id={itemId} icon={sideState ? null : itemStates[state].icon} />
                 </h4>
                 {#if displayTime}<span class="ec-event-time">{displayTime}</span>{/if}
                 {#if event.extendedProps.item.descriptionPreview}
@@ -419,7 +455,8 @@
             {#if sideState}
               <button type="button" class="state-action" title={stateDescription}
                 aria-label={'Cycle state for ' + titleAndState}
-                disabled={cyclingIds.has(event.id) || event.display === 'preview' || event.display === 'ghost'}
+                disabled={$connection.offline || cyclingIds.has(event.id) || event.display === 'preview' || event.display === 'ghost'}
+                aria-busy={cyclingIds.has(event.id)}
                 onpointerdown={e => e.stopPropagation()} onkeydown={e => e.stopPropagation()}
                 onclick={e => { e.stopPropagation(); cycleCalendarState(event) }}>
                 <span aria-hidden="true">{itemStates[state].icon}</span>
@@ -436,7 +473,9 @@
     {/snippet}
     {#snippet weekNumberContent({ date })}
       {@const label = weekLabel(date)}
-      {#if label === hoveredWeek}<span class="week-number">{label}</span>{/if}
+      {#if label === hoveredWeek || label === focusedWeek || weekHasEvents(date, selectedEvents)}
+        <span class="week-number">{label}</span>
+      {/if}
     {/snippet}
   </Calendar>
   {/if}
@@ -482,10 +521,10 @@
   .delete-prompt footer { display: flex; justify-content: flex-end; gap: 8px; }
   .delete-prompt button { padding: 6px 12px; border: 1px solid var(--control-border); border-radius: 5px; color: var(--text); background: var(--surface); cursor: pointer; }
   .delete-prompt .delete { border-color: var(--danger-fill); color: var(--on-danger); background: var(--danger-fill); }
-  .hero-calendar { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .hero-calendar { display: flex; flex-direction: column; flex: 1; min-height: 0; container: calendar-panel / inline-size; }
   .hero-calendar > :global(.ec) { flex: 1; min-height: 0; }
   .hero-calendar :global(.ec-main) { flex-grow: 1; }
-  .hero-calendar :global(.ec-list .ec-main) { align-content: start; }
+  .hero-calendar :global(.ec-list .ec-main) { align-content: start; grid-template-columns: minmax(0, 1fr); }
 
   .hero-calendar:focus { outline: none; }
   .hero-calendar :global(.ec-event:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
@@ -535,10 +574,19 @@
     background: var(--selection-fill);
   }
 
-  .hero-calendar :global(.ec-toolbar > .ec-start) { flex: 1 1 auto; min-width: 0; align-items: center; }
+  .hero-calendar :global(.ec-toolbar > .ec-start) { flex: 1 1 auto; min-width: 0; align-items: center; column-gap: inherit; }
   .hero-calendar :global(.ec-toolbar .ec-title) { margin-inline: auto; }
   .hero-calendar :global(.ec-toolbar .ec-title:first-child) { margin-inline-start: 0; }
-  .hero-calendar :global(.ec-toolbar > .ec-end) { flex: 0 0 auto; margin-inline-start: auto; }
+  .hero-calendar :global(.ec-toolbar > .ec-end) { flex: 0 0 auto; margin-inline-start: auto; column-gap: inherit; }
+  .hero-calendar :global(.ec-toolbar > .ec-end)::before {
+    content: '';
+    align-self: center;
+    block-size: 22px;
+    border-inline-start: 1px solid var(--control-border);
+  }
+  @container calendar-panel (max-width: 740px) {
+    .hero-calendar :global(.ec-toolbar) { column-gap: 6px; }
+  }
 
   :global(.workspace.light) .hero-calendar :global(.ec-toolbar .ec-button.ec-active),
   :global(.workspace.light) .hero-calendar :global(.ec-col-head.ec-today > time),
@@ -571,8 +619,10 @@
     border-radius: inherit;
   }
   .compact-event.item-selected { padding: 0; }
-  .item-heading { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
-  .event-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-heading { display: flex; min-width: 0; }
+  /* A sticky timeline heading can be much wider than the visible scroll area. */
+  .hero-calendar :global(.ec-timeline .ec-main) { container-type: inline-size; }
+  :global(.ec-timeline) .item-heading { max-inline-size: calc(100cqi - var(--ec-sidebar-width) - 1rem); }
   .hero-calendar :global(:is(.ec-time-grid, .ec-list) .ec-event.item-card-event) {
     border-radius: 0;
   }
@@ -650,7 +700,8 @@
     cursor: pointer;
   }
   .state-action:enabled:hover, .state-action:focus-visible { background: var(--card-action-hover); }
-  .state-action:disabled { cursor: wait; }
+  .state-action:disabled { cursor: default; }
+  .state-action[aria-busy="true"] { cursor: wait; }
   .state-action:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
   .state-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item-tags {
@@ -670,6 +721,9 @@
   }
 
   /* Timed events have a fixed duration on screen; preserve the title as space runs out. */
+  @container time-slot (max-width: 64px) {
+    .item-card { padding-inline: 1px; }
+  }
   @container time-slot (max-height: 74px) {
     .item-preview { display: none; }
   }

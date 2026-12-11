@@ -3,8 +3,10 @@
   import EditorCloseButton from './EditorCloseButton.svelte'
   import AutosaveIndicator from './saving/AutosaveIndicator.svelte'
   import DeletedDraft from './saving/DeletedDraft.svelte'
+  import DraftConnection from './saving/DraftConnection.svelte'
   import MarkdownEditor from './fields/MarkdownEditor.svelte'
   import { createAutosave } from './saving/autosave.js'
+  import { connection } from '../items/connection.js'
   import { preserveEditorFocus } from './editor-focus.js'
   import { showToast } from '../ui/toasts.js'
 
@@ -22,12 +24,17 @@
   })
   let saving = $state(false)
   let pending = $state(false)
+  let interrupted = $state(false)
   let creating
   let recoveryRequested = false
   let composing = false
-  const autosave = $derived(missing ? null : createAutosave({ save: () => !missing && saveDraft(), onPending: value => { pending = value } }))
+  const autosave = $derived(missing ? null : createAutosave({
+    save: () => !missing && !$connection.offline && saveDraft(),
+    onPending: value => { pending = value },
+    onInterrupted: value => { interrupted = value },
+  }))
   let confirmingDelete = $state(false)
-  let fieldsDisabled = $derived(saving || confirmingDelete)
+  let fieldsDisabled = $derived(saving || confirmingDelete || $connection.offline)
   let deleteButton = $state()
   let keepButton = $state()
 
@@ -39,8 +46,16 @@
 
   $effect(() => {
     const controller = autosave
-    if (!controller) confirmingDelete = false
+    if (!controller) {
+      confirmingDelete = false
+      interrupted = false
+    }
     return () => controller?.dispose()
+  })
+
+  $effect(() => {
+    autosave?.setOffline($connection.offline)
+    if ($connection.offline) composition(false)
   })
 
   function edited() {
@@ -58,6 +73,7 @@
     if (creating) return creating
     if (composing || confirmingDelete) return false
     markdownEditor?.syncPendingInput()
+    if (interrupted && !saving) return window.confirm('Discard unsaved changes to this tag?')
     return draft.id == null || autosave.flush()
   }
 
@@ -82,7 +98,7 @@
   }
 
   async function removeTag() {
-    if (saving || !confirmingDelete) return
+    if ($connection.offline || saving || !confirmingDelete) return
     saving = true
     try {
       await onDelete(draft.id)
@@ -156,8 +172,9 @@
   <form onsubmit={submit} aria-busy={saving} oncompositionstart={() => composition(true)} oncompositionend={() => composition(false)}>
     <header>
       <h2 id="tag-editor-title">{draft.id != null ? 'Edit tag' : 'New tag'}</h2>
-      <EditorCloseButton label="Close tag editor" disabled={fieldsDisabled || missing} {onClose} />
+      <EditorCloseButton label="Close tag editor" disabled={saving || confirmingDelete || missing} {onClose} />
     </header>
+    <DraftConnection {interrupted} disabled={fieldsDisabled} onRetry={() => saveNow()} />
     {#if missing}
       <DeletedDraft kind="tag" {saving} onRecover={requestRecovery} {onDiscard} />
     {/if}
@@ -192,16 +209,16 @@
         <p id="tag-delete-question">Deleting this tag removes it from all items.</p>
         <button type="button" bind:this={keepButton} aria-describedby="tag-delete-question" disabled={saving}
           onclick={() => setDeleteConfirmation(false)}>Keep tag</button>
-        <button type="button" class="confirm-delete" aria-describedby="tag-delete-question" disabled={saving}
+        <button type="button" class="confirm-delete" aria-describedby="tag-delete-question" disabled={saving || $connection.offline}
           onclick={removeTag}>{saving ? 'Deleting…' : 'Delete tag'}</button>
       {:else}
         {#if draft.id != null}
-          <button type="button" class="delete" bind:this={deleteButton} disabled={saving}
+          <button type="button" class="delete" bind:this={deleteButton} disabled={fieldsDisabled}
             onclick={() => setDeleteConfirmation(true)}>Delete</button>
           <AutosaveIndicator {pending} />
         {:else}
           <button type="button" disabled={saving} onclick={() => onClose()}>Cancel</button>
-          <button type="submit" class="primary" disabled={saving}>{saving ? 'Saving…' : 'Save tag'}</button>
+          <button type="submit" class="primary" disabled={fieldsDisabled}>{saving ? 'Saving…' : 'Save tag'}</button>
         {/if}
       {/if}
     </footer>

@@ -18,10 +18,15 @@ export function classifySpanner(event, range) {
   const end = Date.parse(item.end)
   const from = range.currentStart?.getTime()
   const to = range.currentEnd?.getTime()
-  if (!(start < end && from < to && start < to && end > from)) return null
+  // Month renders full weeks, including neighboring months' dates in its edge rows.
+  const month = range.type === 'dayGridMonth'
+  const visibleFrom = month ? range.activeStart?.getTime() ?? from : from
+  const visibleTo = month ? range.activeEnd?.getTime() ?? to : to
+  if (!(start < end && from < to && start < visibleTo && end > visibleFrom)) return null
 
-  const starts = start >= from
-  const ends = end <= to
+  const starts = start >= visibleFrom
+  const ends = end <= visibleTo
+  // Covering the named month always qualifies for "All month", including an exact fit.
   if (start <= from && end >= to) return { group: 'allPeriod', starts, ends }
   if (starts && ends) return null
   return { group: 'thisPeriod', starts, ends }
@@ -40,16 +45,15 @@ function compareEntries(left, right) {
 }
 
 export function groupSpanners(events, range, isVisible = () => true) {
-  const result = { thisPeriod: [], allPeriod: [], hasEndpoint: false }
+  const result = { thisPeriod: [], allPeriod: [], ids: new Set(), hasEndpoint: false }
   if (!spannerPeriod(range?.type)) return result
-  const seen = new Set()
   for (const event of events) {
-    const id = String(event.id)
-    if (seen.has(id)) continue
+    const id = Number(event.id)
+    if (result.ids.has(id)) continue
     const classification = classifySpanner(event, range)
     if (!classification || !isVisible(event)) continue
     const { group, starts, ends } = classification
-    seen.add(id)
+    result.ids.add(id)
     result[group].push({ event, starts, ends })
     if (starts || ends) result.hasEndpoint = true
   }

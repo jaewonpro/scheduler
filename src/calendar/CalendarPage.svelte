@@ -7,14 +7,13 @@
     ResourceTimeline,
     Interaction,
   } from '@event-calendar/core'
-  import { onDestroy, tick, untrack } from 'svelte'
+  import { onDestroy, tick } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { groupTags } from '../../shared/group-tags.mjs'
   import CalendarFilters from './CalendarFilters.svelte'
   import SpannerPopover from './SpannerPopover.svelte'
   import { groupSpanners, spannerPeriod } from './spanners.js'
   import { trackCurrentHour } from './current-hour.js'
-  import { monthSpanDropEvent, monthSpanProjection } from './month-span.js'
   import { eventTimeLabel } from './event-time.js'
   import TagBadge from '../ui/TagBadge.svelte'
   import ItemName from '../ui/ItemName.svelte'
@@ -57,7 +56,7 @@
   let tags = $state.raw([])
   let activeView = $derived(viewsBySection[section])
   let selectionEnabled = $derived(supportsSelection(activeView))
-  const selection = createCalendarSelection(() => calendarSurface, () => selectionEnabled, () => calendar, () => fullPeriodIds)
+  const selection = createCalendarSelection(() => calendarSurface, () => selectionEnabled, () => calendar, () => spanners.ids)
   // Parse the focused YYYY-MM-DD at local midnight so Sunday stays in its row.
   let focusedWeek = $derived(activeView === 'dayGridMonth' && typeof selection.target === 'string'
     ? weekLabel(new Date(selection.target + 'T00:00:00')) : '')
@@ -73,13 +72,11 @@
   let range = $derived(calendar?.getView())
   let period = $derived(spannerPeriod(range?.type))
   let spanners = $derived(groupSpanners(loadedEvents, range, event => filterEvents({ event, view: range })))
-  let fullPeriodIds = $derived(new Set(spanners.allPeriod.map(({ event }) => Number(event.id))))
-  let partialIds = $derived(new Set(spanners.thisPeriod.map(({ event }) => Number(event.id))))
   // EventCalendar caches its filter result. Give it a new predicate when the
   // displayed period changes, even when it can reuse the same fetched events.
   let gridFilter = $derived.by(() => {
     const visibleInView = filterEvents
-    const hiddenIds = fullPeriodIds
+    const hiddenIds = spanners.ids
     return info => !hiddenIds.has(Number(info.event.id)) && visibleInView(info)
   })
   const rangeSource = eventSource(reportLoadError, receiveTags, () =>
@@ -90,20 +87,6 @@
   let lastMove = 0
   let movedPointer = false
   const pendingEdits = new Map()
-  // Project before Month lays out its rows so its overflow counts agree with the bars.
-  // A drag keeps its optimistic dates until its save finishes.
-  $effect(() => {
-    const view = range
-    const events = loadedEvents
-    if (!view) return
-    untrack(() => {
-      for (const event of events) {
-        if (pendingEdits.has(event.id)) continue
-        const updated = monthSpanProjection(event, view)
-        if (updated) calendar.updateEvent(updated)
-      }
-    })
-  })
   const cyclingIds = new SvelteSet()
   const maxCardTags = 3
   onDestroy(() => {
@@ -330,7 +313,7 @@
       // Chain only our own successful receipts. An external change between drags still conflicts.
       const save = previous => 'startDelta' in info
         ? saveEventResize(info, previous)
-        : saveEventPosition(monthSpanDropEvent(info, previous), oldResource, newResource, previous?.modifiedAt)
+        : saveEventPosition(event, oldResource, newResource, previous?.modifiedAt)
       edit.request = edit.request ? edit.request.then(save) : save()
       const saved = await edit.request
       edit.confirmed = toCalendarEvent(saved, tags)
@@ -399,7 +382,7 @@
     select: openSelection,
     eventClick: openExisting,
     get eventFilter() { return gridFilter },
-    get noEventsContent() { return fullPeriodIds.size ? 'All items span this week.' : 'No events' },
+    get noEventsContent() { return spanners.ids.size ? 'See spanning items in the calendar popup.' : 'No events' },
     eventDrop: persistEdit,
     eventResize: persistEdit,
     loading(active) {
@@ -455,9 +438,7 @@
         {@const selected = selection.ids.includes(selectableId)}
         {@const cut = supportsSelection(view.type) && commands.cutIds.includes(selectableId)}
         {#if view.type === 'dayGridMonth' || view.type.startsWith('resourceTimeline')}
-          <div class="compact-event" class:spans-boundary={partialIds.has(itemId)}
-            class:continues-before={event.extendedProps.monthClip === 'start'}
-            class:continues-after={event.extendedProps.monthClip === 'end'}
+          <div class="compact-event"
             style:background-color={accent} style:color={contrastingTextColor(accent)}
             style:--item-id-color={contrastingTextColor(accent, true)}
             data-selection-id={selectableId} class:item-selected={selected} class:item-cut={cut}>
@@ -469,7 +450,7 @@
           {@const sideState = view.type === 'timeGridDay' || view.type === 'listWeek'}
           {@const label = [titleAndState, ...tags.map(tag => tag.name)].join(' · ')}
           {@const displayTime = eventTimeLabel(event, view.type, timeText)}
-          <div class="item-card" class:side-state={sideState} class:spans-boundary={partialIds.has(itemId)}
+          <div class="item-card" class:side-state={sideState}
             data-selection-id={selectableId} class:item-selected={selected} class:item-cut={cut}
             style:--card-accent={accent} title={label}>
             <div class="item-content">
@@ -518,7 +499,7 @@
       {/if}
     {/snippet}
   </Calendar>
-  {#if visible && period && (spanners.thisPeriod.length || spanners.allPeriod.length)}
+  {#if visible && period && spanners.ids.size}
     {#key range.type + range.currentStart.getTime()}
       <SpannerPopover {period} groups={spanners} excludedTagIds={excludedTagsFor(activeView)}
         selectedIds={selection.ids} onPick={openCalendarItem} />
@@ -670,18 +651,6 @@
     border-radius: inherit;
   }
   .compact-event.item-selected { padding: 0; }
-  :global(.ec-start-clipped) .compact-event.spans-boundary::before,
-  .compact-event.continues-before::before { content: '‹'; }
-  :global(.ec-end-clipped) .compact-event.spans-boundary::after,
-  .compact-event.continues-after::after { content: '›'; margin-inline-start: auto; }
-  .compact-event.spans-boundary::before, .compact-event.spans-boundary::after {
-    align-self: center;
-    padding-inline: 2px;
-    font-weight: 700;
-    line-height: 1;
-  }
-  .hero-calendar :global(:is(.ec-start-clipped:has(.spans-boundary), .ec-event:has(.continues-before)) > .ec-resizer.ec-start),
-  .hero-calendar :global(:is(.ec-end-clipped:has(.spans-boundary), .ec-event:has(.continues-after)) > .ec-resizer:not(.ec-start)) { display: none; }
   .item-heading { display: flex; min-width: 0; }
   /* A sticky timeline heading can be much wider than the visible scroll area. */
   .hero-calendar :global(.ec-timeline .ec-main) { container-type: inline-size; }
@@ -716,17 +685,6 @@
     color: var(--text-primary);
   }
   .item-card.side-state { gap: 5px; }
-  :global(.ec-time-grid .ec-start-clipped) .item-card.spans-boundary::before,
-  :global(.ec-time-grid .ec-end-clipped) .item-card.spans-boundary::after {
-    position: absolute;
-    inset-inline-end: 3px;
-    color: var(--text-muted);
-    font-size: 12px;
-    line-height: 1;
-    pointer-events: none;
-  }
-  :global(.ec-time-grid .ec-start-clipped) .item-card.spans-boundary::before { content: '↑'; inset-block-start: 1px; }
-  :global(.ec-time-grid .ec-end-clipped) .item-card.spans-boundary::after { content: '↓'; inset-block-end: 1px; }
   .item-content { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; min-height: 0; }
   .item-summary { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .item-preview {

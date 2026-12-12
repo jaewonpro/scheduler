@@ -46,7 +46,7 @@ export function decodeCalendarClipboard(text, origin = globalThis.location?.orig
 }
 
 // Count civil days using their calendar fields, independent of the local day's elapsed length.
-export function localDayNumber(date) {
+function localDayNumber(date) {
   const midnight = new Date(0)
   midnight.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate())
   return midnight.getTime() / dayLength

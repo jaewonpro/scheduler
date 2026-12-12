@@ -32,7 +32,7 @@ function gridViewport(body, main) {
   return bounds
 }
 
-export function createCalendarSelection(surface, selectableView, getCalendar, fullPeriodIds) {
+export function createCalendarSelection(surface, selectableView, getCalendar, getPopoverIds) {
   let ids = $state.raw([])
   let target = $state.raw(null)
   let box = $state.raw(null)
@@ -135,7 +135,7 @@ export function createCalendarSelection(surface, selectableView, getCalendar, fu
     // +more, but drop items after their last visible resource row is filtered out.
     const bars = body?.querySelectorAll(selectableView() ? gridBars : barSelector)
     const available = new Set(Array.from(bars ?? [], itemId))
-    const popoverIds = fullPeriodIds()
+    const popoverIds = getPopoverIds()
     const retained = ids.filter(id => available.has(id) || popoverIds.has(id))
     if (retained.length !== ids.length) ids = retained
   }

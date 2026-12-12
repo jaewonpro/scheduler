@@ -14,9 +14,9 @@ import { checkParents, checkTags, fullItem, nextId, normalizeEvent, validInstant
 
 export function createEventOperations({ read, write }) {
   return {
-    list({ start, end, excludedTagIds } = {}) {
+    list({ start, end, overlap, excludedTagIds } = {}) {
       const range = rangeBounds(start, end)
-      return read(store => store.listEvents({ ...range, excludedTagIds }))
+      return read(store => store.listEvents({ ...range, overlap, excludedTagIds }))
     },
     get(id) {
       return read(store => getEvent(store, id))

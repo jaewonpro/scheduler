@@ -57,7 +57,8 @@
         {#if filtered}<span class="count">{count}/{options.length}</span>{/if}
         <Icon name="chevron" size={13} />
       </button>
-      <div id={buttonId + '-options'} class="options" role="group" aria-labelledby={buttonId} hidden={openKey !== key}>
+      <!-- Keep pointer focus in the menu until a label click activates its checkbox. -->
+      <div id={buttonId + '-options'} class="options" role="group" tabindex="-1" aria-labelledby={buttonId} hidden={openKey !== key}>
         <label class="select-all">
           <input type="checkbox" checked={!filtered} indeterminate={filtered && count > 0}
             onchange={event => onChange({ ...filters, [key]: event.currentTarget.checked ? [] : options.map(option => option.id) })} />
@@ -107,14 +108,14 @@
     max-height: min(18rem, 50dvh);
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 4px;
+    padding-block: 4px;
     border: 1px solid var(--border-control);
     border-radius: 6px;
     color: var(--text-primary);
     background: var(--bg-surface);
     box-shadow: var(--shadow-popup);
   }
-  label { display: flex; align-items: center; gap: 6px; padding: 6px; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; }
+  label { display: flex; box-sizing: border-box; width: 100%; align-items: center; gap: 6px; padding: 6px 10px; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; }
   label:hover, label:focus-within { background: var(--bg-hover); }
   :is(button:hover, button[aria-expanded="true"], label:hover, label:focus-within) { color: var(--text-action); }
   .select-all { margin-bottom: 2px; border-block-end: 1px solid var(--border-grid); font-weight: 600; }

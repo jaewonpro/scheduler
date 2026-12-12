@@ -105,7 +105,7 @@ export class CalendarRecords {
     return this.#sql('SELECT total_changes() AS count').get().count
   }
 
-  #events({ ids, from, to, excludedTagIds } = {}, details = false) {
+  #events({ ids, from, to, overlap, excludedTagIds } = {}, details = false) {
     const clauses = []
     const values = []
     if (ids !== undefined) {
@@ -113,8 +113,18 @@ export class CalendarRecords {
       values.push(JSON.stringify([...ids]))
     }
     if (from !== undefined || to !== undefined) {
-      clauses.push('((e.end_ms > ? AND e.end_ms < ?) OR (e.start_ms > ? AND e.start_ms < ?) OR (e.start_ms < ? AND e.end_ms > ?))')
-      values.push(from ?? -Infinity, to ?? Infinity, from ?? -Infinity, to ?? Infinity, from ?? -Infinity, to ?? Infinity)
+      from ??= -Infinity
+      to ??= Infinity
+      if (overlap) {
+        // Starts in the window, continues into it, or has only a legacy due date.
+        clauses.push(`((e.start_ms >= ? AND e.start_ms < ?)
+          OR (e.start_ms < ? AND e.end_ms > ?)
+          OR (e.start_ms IS NULL AND e.end_ms >= ? AND e.end_ms < ?))`)
+        values.push(from, to, from, from, from, to)
+      } else {
+        clauses.push('((e.end_ms > ? AND e.end_ms < ?) OR (e.start_ms > ? AND e.start_ms < ?) OR (e.start_ms < ? AND e.end_ms > ?))')
+        values.push(from, to, from, to, from, to)
+      }
     }
     const exclusions = [...(excludedTagIds ?? [])]
     if (exclusions.length) {

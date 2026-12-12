@@ -82,7 +82,9 @@ test('range requests encode per-view exclusions and still return the full tag pi
 
   excluded = []
   await source.events(week)
-  assert.deepEqual([...queries[1]], [['start', week.start.toISOString()], ['end', week.end.toISOString()]])
+  assert.deepEqual(Object.fromEntries(queries[1]), {
+    start: week.start.toISOString(), end: week.end.toISOString(), range: 'overlap',
+  })
   assert.equal(source.needsTagRefetch(['more restricted']), false)
 })
 

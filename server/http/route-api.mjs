@@ -23,6 +23,7 @@ function createEventsHandler(events) {
           return events.list({
             start: url.searchParams.get('start'),
             end: url.searchParams.get('end'),
+            overlap: url.searchParams.get('range') === 'overlap',
             excludedTagIds: url.searchParams.getAll('excludeTag'),
           })
         },

@@ -52,6 +52,8 @@ A new database starts with no events or tags. Existing databases open with their
 
 The API returns item and tag descriptions with LF line endings and converts CRLF or CR to LF when saving Markdown. Reading older notes leaves their stored text and modification timestamps untouched. Blank lines and trailing spaces are preserved.
 
+Calendar views request `GET /api/events` with `start`, `end`, and `range=overlap`. This returns items that overlap the requested interval, including items that span the entire view. A start-only or due-only item belongs to the interval when its timestamp falls on or after `start` and before `end`. Omitting `range=overlap` keeps the API's strict endpoint matching.
+
 Set `CALENDAR_DB_FILE` to use a different SQLite database. Keep it outside `public` and the build output. If you previously selected a custom store using `CALENDAR_DATA_FILE`, point `CALENDAR_DB_FILE` to its existing SQLite file (for example, `work.json.sqlite`).
 
 To back up the current calendar, stop the server cleanly and copy the database.

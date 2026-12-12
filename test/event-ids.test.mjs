@@ -439,7 +439,7 @@ test('new drafts default to the current minute and preserve supplied dates', t =
   }
 })
 
-test('range reads match an endpoint strictly inside or an item spanning both bounds', async t => {
+test('range reads preserve strict matching and offer half-open overlap for calendar views', async t => {
   const { file, client } = await fixture(t)
   await writeCalendarDatabase(file, { items: [
     { id: 1, title: 'Legacy backlog', start: null, end: null },
@@ -460,22 +460,25 @@ test('range reads match an endpoint strictly inside or an item spanning both bou
   assert.deepEqual((await restarted('GET')).body.map(item => item.id), [withoutDates.id, endOnly.id, startOnly.id, scheduled.id])
   const before = '2026-12-01T08:00:00Z'
   const after = '2026-12-01T11:00:00Z'
-  for (const [params, expected] of [
-    [{ start: before, end: after }, [endOnly, startOnly, scheduled]],
-    [{ start: schedule.start, end: schedule.end }, []],
-    [{ start: '2026-12-01T09:15:00Z', end: '2026-12-01T09:45:00Z' }, [scheduled]],
-    [{ start: '2026-12-01T09:15:00Z', end: schedule.end }, []],
-    [{ start: schedule.start, end: '2026-12-01T09:45:00Z' }, []],
-    [{ start: before, end: schedule.start }, []],
-    [{ start: schedule.end, end: after }, []],
-    [{ start: schedule.start }, [endOnly, scheduled]],
-    [{ end: schedule.end }, [startOnly, scheduled]],
-    [{ start: schedule.end }, []],
-    [{ end: schedule.start }, []],
+  const allDated = [endOnly, startOnly, scheduled]
+  for (const [params, strict, overlap] of [
+    [{ start: before, end: after }, allDated, allDated],
+    [{ start: schedule.start, end: schedule.end }, [], [startOnly, scheduled]],
+    [{ start: '2026-12-01T09:15:00Z', end: '2026-12-01T09:45:00Z' }, [scheduled], [scheduled]],
+    [{ start: '2026-12-01T09:15:00Z', end: schedule.end }, [], [scheduled]],
+    [{ start: schedule.start, end: '2026-12-01T09:45:00Z' }, [], [startOnly, scheduled]],
+    [{ start: before, end: schedule.start }, [], []],
+    [{ start: schedule.end, end: after }, [], [endOnly]],
+    [{ start: schedule.start }, [endOnly, scheduled], allDated],
+    [{ end: schedule.end }, [startOnly, scheduled], [startOnly, scheduled]],
+    [{ start: schedule.end }, [], [endOnly]],
+    [{ end: schedule.start }, [], []],
   ]) {
-    const response = await restarted('GET', '/api/events?' + new URLSearchParams(params))
-    assert.equal(response.statusCode, 200)
-    assert.deepEqual(response.body.map(item => item.id), expected.map(item => item.id))
+    for (const [query, expected] of [[params, strict], [{ ...params, range: 'overlap' }, overlap]]) {
+      const response = await restarted('GET', '/api/events?' + new URLSearchParams(query))
+      assert.equal(response.statusCode, 200)
+      assert.deepEqual(response.body.map(item => item.id), expected.map(item => item.id))
+    }
   }
 })
 

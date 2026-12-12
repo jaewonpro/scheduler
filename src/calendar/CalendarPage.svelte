@@ -7,10 +7,15 @@
     ResourceTimeline,
     Interaction,
   } from '@event-calendar/core'
-  import { onDestroy, tick } from 'svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { groupTags } from '../../shared/group-tags.mjs'
   import CalendarFilters from './CalendarFilters.svelte'
+  import SpannerPopover from './SpannerPopover.svelte'
+  import { groupSpanners, spannerPeriod } from './spanners.js'
+  import { trackCurrentHour } from './current-hour.js'
+  import { monthSpanDropEvent, monthSpanProjection } from './month-span.js'
+  import { eventTimeLabel } from './event-time.js'
   import TagBadge from '../ui/TagBadge.svelte'
   import ItemName from '../ui/ItemName.svelte'
   import { connection } from '../items/connection.js'
@@ -52,18 +57,31 @@
   let tags = $state.raw([])
   let activeView = $derived(viewsBySection[section])
   let selectionEnabled = $derived(supportsSelection(activeView))
-  const selection = createCalendarSelection(() => calendarSurface, () => selectionEnabled, () => calendar)
+  const selection = createCalendarSelection(() => calendarSurface, () => selectionEnabled, () => calendar, () => fullPeriodIds)
   // Parse the focused YYYY-MM-DD at local midnight so Sunday stays in its row.
   let focusedWeek = $derived(activeView === 'dayGridMonth' && typeof selection.target === 'string'
     ? weekLabel(new Date(selection.target + 'T00:00:00')) : '')
   // Index once per event update, even while a drag changes the selection.
-  let eventsById = $derived(new Map(calendar?.getEvents().map(event => [Number(event.id), event])))
+  let loadedEvents = $derived(calendar?.getEvents() ?? [])
+  let eventsById = $derived(new Map(loadedEvents.map(event => [Number(event.id), event])))
   let selectedEvents = $derived(selection.ids.map(id => eventsById.get(id)).filter(Boolean))
   const commands = createCalendarCommands(selection, clipboardRecords, finishBatch, showToast, confirmDeletion, () => !$connection.offline)
   let deleteDialog
   let deletePrompt = $state.raw(null)
   let filtersByView = $state.raw(loadViewFilters())
   let filterEvents = $derived(eventFilterForViews(filtersByView))
+  let range = $derived(calendar?.getView())
+  let period = $derived(spannerPeriod(range?.type))
+  let spanners = $derived(groupSpanners(loadedEvents, range, event => filterEvents({ event, view: range })))
+  let fullPeriodIds = $derived(new Set(spanners.allPeriod.map(({ event }) => Number(event.id))))
+  let partialIds = $derived(new Set(spanners.thisPeriod.map(({ event }) => Number(event.id))))
+  // EventCalendar caches its filter result. Give it a new predicate when the
+  // displayed period changes, even when it can reuse the same fetched events.
+  let gridFilter = $derived.by(() => {
+    const visibleInView = filterEvents
+    const hiddenIds = fullPeriodIds
+    return info => !hiddenIds.has(Number(info.event.id)) && visibleInView(info)
+  })
   const rangeSource = eventSource(reportLoadError, receiveTags, () =>
     excludedTagsFor(calendar?.getOption('view') ?? activeView))
   let groupResources = $derived(groupTags(tags).map(tag => ({
@@ -72,9 +90,22 @@
   let lastMove = 0
   let movedPointer = false
   const pendingEdits = new Map()
+  // Project before Month lays out its rows so its overflow counts agree with the bars.
+  // A drag keeps its optimistic dates until its save finishes.
+  $effect(() => {
+    const view = range
+    const events = loadedEvents
+    if (!view) return
+    untrack(() => {
+      for (const event of events) {
+        if (pendingEdits.has(event.id)) continue
+        const updated = monthSpanProjection(event, view)
+        if (updated) calendar.updateEvent(updated)
+      }
+    })
+  })
   const cyclingIds = new SvelteSet()
   const maxCardTags = 3
-  const pointTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
   onDestroy(() => {
     destroyed = true
     rangeSource.cancel()
@@ -208,7 +239,10 @@
   function openExisting({ event, jsEvent }) {
     // The click generated on release after a drag or resize is part of that gesture.
     if (movedPointer && jsEvent.type !== 'keydown') return
-    const id = Number(event.id)
+    openCalendarItem(Number(event.id))
+  }
+
+  function openCalendarItem(id) {
     if ($connection.offline) return selection.selectItem(id)
     onOpenItem({ id }, () => selection.selectItem(id))
   }
@@ -296,7 +330,7 @@
       // Chain only our own successful receipts. An external change between drags still conflicts.
       const save = previous => 'startDelta' in info
         ? saveEventResize(info, previous)
-        : saveEventPosition(event, oldResource, newResource, previous?.modifiedAt)
+        : saveEventPosition(monthSpanDropEvent(info, previous), oldResource, newResource, previous?.modifiedAt)
       edit.request = edit.request ? edit.request.then(save) : save()
       const saved = await edit.request
       edit.confirmed = toCalendarEvent(saved, tags)
@@ -364,7 +398,8 @@
     dateClick: openSlot,
     select: openSelection,
     eventClick: openExisting,
-    get eventFilter() { return filterEvents },
+    get eventFilter() { return gridFilter },
+    get noEventsContent() { return fullPeriodIds.size ? 'All items span this week.' : 'No events' },
     eventDrop: persistEdit,
     eventResize: persistEdit,
     loading(active) {
@@ -384,6 +419,7 @@
 <svelte:window onblur={commands.forgetClipboard} onhashchange={() => answerDeletion(false)} />
 
 <div class="hero-calendar calendar-panel" role="presentation" aria-busy={loading} bind:this={calendarSurface}
+  {@attach visible && activeView === 'timeGridDay' ? trackCurrentHour : undefined}
   tabindex="-1"
   onpointerdowncapture={e => { movedPointer = false; commands.resetPasteKey(); selection.pointerDown(e) }}
   onpointermovecapture={selection.pointerMove} onpointerupcapture={selection.pointerUp}
@@ -419,7 +455,10 @@
         {@const selected = selection.ids.includes(selectableId)}
         {@const cut = supportsSelection(view.type) && commands.cutIds.includes(selectableId)}
         {#if view.type === 'dayGridMonth' || view.type.startsWith('resourceTimeline')}
-          <div class="compact-event" style:background-color={accent} style:color={contrastingTextColor(accent)}
+          <div class="compact-event" class:spans-boundary={partialIds.has(itemId)}
+            class:continues-before={event.extendedProps.monthClip === 'start'}
+            class:continues-after={event.extendedProps.monthClip === 'end'}
+            style:background-color={accent} style:color={contrastingTextColor(accent)}
             style:--item-id-color={contrastingTextColor(accent, true)}
             data-selection-id={selectableId} class:item-selected={selected} class:item-cut={cut}>
             <h4 class="ec-event-title item-heading" title={titleAndState} aria-label={titleAndState}>
@@ -429,8 +468,8 @@
         {:else}
           {@const sideState = view.type === 'timeGridDay' || view.type === 'listWeek'}
           {@const label = [titleAndState, ...tags.map(tag => tag.name)].join(' · ')}
-          {@const displayTime = event.classNames.includes('item-point') ? pointTime.format(event.start) : timeText}
-          <div class="item-card" class:side-state={sideState}
+          {@const displayTime = eventTimeLabel(event, view.type, timeText)}
+          <div class="item-card" class:side-state={sideState} class:spans-boundary={partialIds.has(itemId)}
             data-selection-id={selectableId} class:item-selected={selected} class:item-cut={cut}
             style:--card-accent={accent} title={label}>
             <div class="item-content">
@@ -479,6 +518,12 @@
       {/if}
     {/snippet}
   </Calendar>
+  {#if visible && period && (spanners.thisPeriod.length || spanners.allPeriod.length)}
+    {#key range.type + range.currentStart.getTime()}
+      <SpannerPopover {period} groups={spanners} excludedTagIds={excludedTagsFor(activeView)}
+        selectedIds={selection.ids} onPick={openCalendarItem} />
+    {/key}
+  {/if}
   {/if}
   {#if selection.box}
     {@const box = selection.box}
@@ -518,7 +563,7 @@
   .delete-prompt footer { display: flex; justify-content: flex-end; gap: 8px; }
   .delete-prompt button { padding: 6px 12px; border: 1px solid var(--border-control); border-radius: 5px; color: var(--text-primary); background: var(--bg-surface); cursor: pointer; }
   .delete-prompt .delete { border-color: var(--bg-danger); color: var(--text-on-danger); background: var(--bg-danger); }
-  .hero-calendar { display: flex; flex-direction: column; flex: 1; min-height: 0; container: calendar-panel / inline-size; }
+  .hero-calendar { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; container: calendar-panel / inline-size; }
   .hero-calendar > :global(.ec) { flex: 1; min-height: 0; }
   .hero-calendar :global(.ec-main) { flex-grow: 1; }
   .hero-calendar :global(.ec-list .ec-main) { align-content: start; grid-template-columns: minmax(0, 1fr); }
@@ -594,6 +639,14 @@
     text-underline-offset: .15em;
   }
 
+  .hero-calendar :global(.ec-time-grid.ec-day-view) { --ec-today-bg-color: var(--ec-bg-color); }
+  .hero-calendar :global(.ec-time-grid.ec-day-view .ec-body .ec-day.ec-today) {
+    --hour-start: calc(var(--current-hour) * 100% / 24);
+    --hour-end: calc((var(--current-hour) + 1) * 100% / 24);
+    background-image: linear-gradient(to bottom, transparent var(--hour-start),
+      var(--bg-today) var(--hour-start) var(--hour-end), transparent var(--hour-end));
+  }
+
   .hero-calendar :global(.ec-timeline .ec-sidebar) { min-inline-size: 6rem; }
   .timeline-group {
     display: inline-flex;
@@ -617,6 +670,18 @@
     border-radius: inherit;
   }
   .compact-event.item-selected { padding: 0; }
+  :global(.ec-start-clipped) .compact-event.spans-boundary::before,
+  .compact-event.continues-before::before { content: '‹'; }
+  :global(.ec-end-clipped) .compact-event.spans-boundary::after,
+  .compact-event.continues-after::after { content: '›'; margin-inline-start: auto; }
+  .compact-event.spans-boundary::before, .compact-event.spans-boundary::after {
+    align-self: center;
+    padding-inline: 2px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .hero-calendar :global(:is(.ec-start-clipped:has(.spans-boundary), .ec-event:has(.continues-before)) > .ec-resizer.ec-start),
+  .hero-calendar :global(:is(.ec-end-clipped:has(.spans-boundary), .ec-event:has(.continues-after)) > .ec-resizer:not(.ec-start)) { display: none; }
   .item-heading { display: flex; min-width: 0; }
   /* A sticky timeline heading can be much wider than the visible scroll area. */
   .hero-calendar :global(.ec-timeline .ec-main) { container-type: inline-size; }
@@ -651,6 +716,17 @@
     color: var(--text-primary);
   }
   .item-card.side-state { gap: 5px; }
+  :global(.ec-time-grid .ec-start-clipped) .item-card.spans-boundary::before,
+  :global(.ec-time-grid .ec-end-clipped) .item-card.spans-boundary::after {
+    position: absolute;
+    inset-inline-end: 3px;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1;
+    pointer-events: none;
+  }
+  :global(.ec-time-grid .ec-start-clipped) .item-card.spans-boundary::before { content: '↑'; inset-block-start: 1px; }
+  :global(.ec-time-grid .ec-end-clipped) .item-card.spans-boundary::after { content: '↓'; inset-block-end: 1px; }
   .item-content { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; min-height: 0; }
   .item-summary { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .item-preview {
@@ -673,6 +749,7 @@
   }
   .item-card .ec-event-title { font-size: 13px; font-weight: 600; line-height: 1.3; }
   .item-card .ec-event-time { color: var(--text-muted); font-size: 11px; line-height: 1.3; }
+  :global(.ec-list) .item-card .ec-event-time { white-space: normal; }
   :global(.ec-time-grid) .item-summary {
     position: sticky;
     inset-block-start: var(--ec-header-height);

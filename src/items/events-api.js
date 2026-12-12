@@ -196,6 +196,7 @@ export function eventSource(reportError, receiveTags, getExcludedTags = () => []
       const query = new URLSearchParams({
         start: start.toISOString(),
         end: end.toISOString(),
+        range: 'overlap',
       })
       for (const id of requestedExclusions) query.append('excludeTag', id)
       try {

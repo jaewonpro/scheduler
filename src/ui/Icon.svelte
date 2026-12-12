@@ -8,6 +8,8 @@
     <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4m10-4v4M3 10h18" />
   {:else if name === 'timeline'}
     <path d="M3 3v18h18M6 7h7m-3 5h9m-5 5h6" />
+  {:else if name === 'layers'}
+    <path d="m3 7 9-4.5L21 7l-9 4.5L3 7Zm0 5 9 4.5 9-4.5M3 17l9 4.5 9-4.5" />
   {:else if name === 'tasks'}
     <path d="m3 6 1.5 1.5L7.5 4m-4.5 9 1.5 1.5 3-3.5M11 6h10M11 13h10M11 19h10" />
   {:else if name === 'board'}
